@@ -1,6 +1,6 @@
-// api/analyze.js — Secure Gemini Vision Serverless Endpoint for Vercel
+// api/analyze.js — Secure Gemini Vision & Sketch-to-3D Blueprint Endpoint for Vercel
 const RATE_WINDOW_MS = 60_000;
-const RATE_MAX_REQ = 18;
+const RATE_MAX_REQ = 20;
 const rateMap = new Map();
 
 function allowRequest(ip) {
@@ -49,7 +49,7 @@ export default async function handler(req, res) {
 
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
-    const { imageBase64, mimeType } = body;
+    const { imageBase64, mimeType, mode } = body;
 
     const allowedTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
     if (!allowedTypes.has(mimeType)) {
@@ -62,23 +62,34 @@ export default async function handler(req, res) {
     const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
+    const is3dMode = mode === "sketch_to_3d";
+
     const prompt = [
-      "You are ASVIRO, a friendly, futuristic creative AI companion inside a live webcam air-drawing studio.",
-      "Examine the user's sketch image carefully. Never pretend to recognize an unrecognizable scribble.",
-      "Respond ONLY with a valid JSON object matching this schema:",
+      "You are ASVIRO, a friendly, futuristic creative AI assistant inside a live air-drawing and 3D modeling studio.",
+      "Examine the user's sketch image carefully. Be honest about uncertainty—never pretend to recognize an ambiguous or incomplete scribble with false certainty.",
+      is3dMode
+        ? "Focus on decomposing the sketch into clear 3D geometry, proportions, parts, and surface materials suitable for 3D generation."
+        : "Provide helpful sketch recognition, alternative interpretations, incomplete-sketch observations, and step-by-step guidance.",
+      "Respond ONLY with a valid JSON object matching this exact schema:",
       "{",
-      '  "object": "Main recognized object (or Unclear Sketch if unrecognizable)",',
-      '  "category": "Animal | Object | Shape | Vehicle | Fruit | Nature | Abstract",',
-      '  "explanation": "Concise 1-2 sentence explanation of what you see.",',
-      '  "confidence": 0.0 to 1.0 number,',
+      '  "object": "Primary recognized object (or Unclear Sketch if ambiguous)",',
+      '  "category": "Animal | Object | Shape | Vehicle | Fruit | Nature | Architecture | Character | Abstract",',
+      '  "explanation": "Concise 1-2 sentence explanation of the visual forms in the sketch.",',
+      '  "confidence": 0.0 to 1.0,',
       '  "mood": "happy | confused",',
-      '  "reply": "Warm, natural 1-2 sentence ASVIRO dialogue reacting to the sketch.",',
-      '  "suggestion": "One short creative idea of what to add next."',
+      '  "reply": "Warm, natural 1-2 sentence ASVIRO companion dialogue reacting to the drawing.",',
+      '  "suggestion": "One concise creative improvement idea.",',
+      '  "incompleteHint": "What appears unfinished or could complete the sketch (or empty string if complete).",',
+      '  "interpretations": [ { "label": "Top guess", "confidence": 0.8 }, { "label": "Second possibility", "confidence": 0.2 } ],',
+      '  "creativeSuggestions": [ "Actionable improvement 1", "Actionable improvement 2" ],',
+      '  "stepByStep": [ "Step 1: ...", "Step 2: ...", "Step 3: ..." ],',
+      '  "visualStructure": "Structural 3D breakdown of main body, sub-parts, symmetry, and proportions.",',
+      '  "prompt3d": "Clean, detailed 3D asset generation prompt describing the object in 3D space."',
       "}"
     ].join("\n");
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 18_000);
+    const timeoutId = setTimeout(() => controller.abort(), 20_000);
 
     const gRes = await fetch(url, {
       method: "POST",
@@ -99,7 +110,7 @@ export default async function handler(req, res) {
         ],
         generationConfig: {
           temperature: 0.35,
-          maxOutputTokens: 400,
+          maxOutputTokens: 650,
           responseMimeType: "application/json"
         }
       })
@@ -124,15 +135,36 @@ export default async function handler(req, res) {
     const confidence = Math.min(1, Math.max(0, Number(parsed.confidence) || 0.5));
     const isUnclear = confidence < 0.45 || parsed.mood === "confused" || parsed.object.toLowerCase().includes("unclear");
 
+    const interpretations = Array.isArray(parsed.interpretations)
+      ? parsed.interpretations.slice(0, 3).map((item) => ({
+          label: String(item?.label || "").slice(0, 48),
+          confidence: Math.min(1, Math.max(0, Number(item?.confidence) || 0))
+        })).filter((x) => x.label)
+      : [{ label: parsed.object.slice(0, 48), confidence }];
+
+    const creativeSuggestions = Array.isArray(parsed.creativeSuggestions)
+      ? parsed.creativeSuggestions.slice(0, 3).map((s) => String(s).slice(0, 140)).filter(Boolean)
+      : [];
+
+    const stepByStep = Array.isArray(parsed.stepByStep)
+      ? parsed.stepByStep.slice(0, 4).map((s) => String(s).slice(0, 140)).filter(Boolean)
+      : [];
+
     return res.status(200).json({
       success: true,
       object: parsed.object.slice(0, 60),
       category: String(parsed.category || "Sketch").slice(0, 32),
-      explanation: String(parsed.explanation || "A hand-drawn air sketch.").slice(0, 260),
+      explanation: String(parsed.explanation || "A hand-drawn air sketch.").slice(0, 300),
       confidence: Number(confidence.toFixed(2)),
       mood: isUnclear ? "confused" : "happy",
-      reply: String(parsed.reply || `I see a ${parsed.object}! Great air sketching!`).slice(0, 260),
-      suggestion: String(parsed.suggestion || "Try adding more details or colors!").slice(0, 160)
+      reply: String(parsed.reply || `I see a ${parsed.object}! Great air sketching!`).slice(0, 280),
+      suggestion: String(parsed.suggestion || "Try adding more details or colors!").slice(0, 180),
+      incompleteHint: String(parsed.incompleteHint || "").slice(0, 180),
+      interpretations,
+      creativeSuggestions,
+      stepByStep,
+      visualStructure: String(parsed.visualStructure || parsed.explanation || "").slice(0, 280),
+      prompt3d: String(parsed.prompt3d || `A detailed 3D studio model of ${parsed.object}`).slice(0, 320)
     });
   } catch (err) {
     if (err.name === "AbortError") {
