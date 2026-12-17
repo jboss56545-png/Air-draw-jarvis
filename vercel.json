@@ -1,12 +1,22 @@
 {
-  "headers": [
-    {
-      "source": "/(.*)",
-      "headers": [
-        { "key": "Permissions-Policy", "value": "camera=(self)" },
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
-      ]
-    }
-  ]
+"$schema": "https://openapi.vercel.sh/vercel.json",
+"functions": {
+"api/analyze.js": {
+"maxDuration": 30
+},
+"api/generate-3d.js": {
+"maxDuration": 30
+}
+},
+"headers": [
+{
+"source": "/(.*)",
+"headers": [
+{ "key": "X-Content-Type-Options", "value": "nosniff" },
+{ "key": "X-Frame-Options", "value": "SAMEORIGIN" },
+{ "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+{ "key": "Permissions-Policy", "value": "camera=(self), microphone=(self)" }
+]
+}
+]
 }
