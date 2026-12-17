@@ -4,13 +4,21 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>ASVIRO AIRSKETCH — Ultimate AI Creative Vision Studio</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.174.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.174.0/examples/jsm/"
+    }
+  }
+  </script>
   <style>
     :root {
       --bg-void: #030712;
       --bg-navy: #071024;
       --bg-panel: #08132b;
-      --glass: rgba(7, 16, 36, 0.78);
-      --glass-strong: rgba(5, 12, 28, 0.94);
+      --glass: rgba(7, 16, 36, 0.80);
+      --glass-strong: rgba(5, 12, 28, 0.95);
       --border-cyan: rgba(0, 229, 255, 0.30);
       --border-soft: rgba(148, 163, 184, 0.18);
       --cyan: #00e5ff;
@@ -22,7 +30,7 @@
       --crimson: #ff3b5c;
       --purple: #a855f7;
       --text: #f0f9ff;
-      --muted: rgba(186, 230, 253, 0.74);
+      --muted: rgba(186, 230, 233, 0.76);
       --font-ui: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
       --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       --shadow-hud: 0 12px 32px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(0, 229, 255, 0.16);
@@ -38,7 +46,6 @@
       outline: 2px solid var(--cyan); outline-offset: 2px;
     }
 
-    /* Scrollbars */
     ::-webkit-scrollbar { width: 5px; height: 5px; }
     ::-webkit-scrollbar-track { background: rgba(3, 7, 18, 0.4); }
     ::-webkit-scrollbar-thumb { background: rgba(0, 229, 255, 0.3); border-radius: 99px; }
@@ -49,17 +56,6 @@
       background:
         radial-gradient(circle at 50% 45%, rgba(0, 229, 255, 0.08), transparent 55%),
         radial-gradient(circle at 15% 15%, #0c1b3a 0%, var(--bg-void) 72%);
-      transition: background 0.25s ease;
-    }
-    .workspace.bg-void { background: #030712; }
-    .workspace.bg-slate { background: #0f172a; }
-    .workspace.bg-paper { background: #f8fafc; }
-    .workspace.bg-blueprint {
-      background-color: #04152d;
-      background-image:
-        linear-gradient(rgba(0, 229, 255, 0.14) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(0, 229, 255, 0.14) 1px, transparent 1px);
-      background-size: 32px 32px;
     }
 
     #webcam {
@@ -72,7 +68,19 @@
     .canvas-stage {
       position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2;
       transform-origin: 0 0; will-change: transform;
+      transition: background-color 0.25s ease;
     }
+    .canvas-stage.bg-void { background: #030712; }
+    .canvas-stage.bg-slate { background: #0f172a; }
+    .canvas-stage.bg-paper { background: #f8fafc; }
+    .canvas-stage.bg-blueprint {
+      background-color: #04152d;
+      background-image:
+        linear-gradient(rgba(0, 229, 255, 0.14) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 229, 255, 0.14) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+
     #drawCanvas {
       position: absolute; inset: 0; width: 100%; height: 100%;
       touch-action: none; cursor: crosshair;
@@ -202,7 +210,7 @@
     .gg-item { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
     .gg-item span { color: var(--cyan); }
 
-    /* Left Studio Drawer (Brushes, Smart Shapes, Canvas, Layers) */
+    /* Left Studio Drawer */
     .left-studio-drawer {
       position: fixed; top: 92px; left: 12px; bottom: 76px; width: 268px; max-width: calc(100vw - 24px);
       z-index: 24; border-radius: 18px; padding: 11px; display: flex; flex-direction: column; gap: 9px;
@@ -281,7 +289,7 @@
     input[type="range"].cyber-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--cyan); border: 2px solid #fff; box-shadow: 0 0 8px rgba(0,229,255,0.7); cursor: pointer; }
     .mono-val { font-family: var(--font-mono); font-size: 0.68rem; min-width: 30px; color: var(--text); }
 
-    /* Right AI Sketch Assistant & Character Floating Card */
+    /* Right AI Sketch Assistant & 3D Character Panel */
     .ai-panel {
       position: fixed; z-index: 28; right: 12px; bottom: 76px; width: 430px; max-width: calc(100vw - 24px);
       max-height: calc(100dvh - 175px); border-radius: 18px; padding: 11px 13px;
@@ -320,7 +328,6 @@
     }
     .ai-suggestion { font-size: 0.69rem; color: var(--cyan); opacity: 0.94; }
 
-    /* Advanced AI Assistant Details Accordion / List */
     .ai-adv-box {
       display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--border-soft);
       max-height: 175px; overflow-y: auto;
@@ -347,7 +354,7 @@
     }
     .ai-mini-pill.hidden { display: none; }
 
-    /* Dedicated Full Studio Views (3D Studio, Face Vision, AI Character) */
+    /* Dedicated Full Studio Views */
     .studio-overlay-view {
       position: fixed; inset: 0; z-index: 27; padding: 62px 14px 14px;
       background: rgba(3, 7, 18, 0.94); backdrop-filter: blur(14px);
@@ -498,7 +505,7 @@
     .voice-live-pill.hidden { display: none; }
 
     .toast {
-      position: fixed; top: 92px; left: 50%; transform: translateX(-50%) translateY(-8px); z-index: 60;
+      position: fixed; top: 96px; left: 50%; transform: translateX(-50%) translateY(-8px); z-index: 60;
       padding: 7px 15px; border-radius: 999px; font-size: 0.74rem; font-weight: 700;
       color: var(--cyan); opacity: 0; pointer-events: none; transition: 0.2s ease;
     }
@@ -506,23 +513,24 @@
 
     @media (max-width: 1120px) {
       .telemetry-strip { order: 3; width: 100%; justify-content: space-between; }
-      .gesture-guide-bar { top: 88px; }
-      .left-studio-drawer { top: 120px; }
+      .gesture-guide-bar { top: 92px; }
+      .left-studio-drawer { top: 124px; }
       .studio-3d-layout { grid-template-columns: 1fr; }
       .face-vision-layout { grid-template-columns: 1fr; }
     }
     @media (max-width: 680px) {
       .brand-sub, .dock-sep, .perf-readout { display: none; }
-      .hud-btn { height: 32px; padding: 0 7px; font-size: 0.7rem; }
-      .gesture-guide-bar { top: 92px; font-size: 0.61rem; gap: 6px; padding: 4px 8px; }
-      .bottom-dock { gap: 5px; padding: 6px 9px; border-radius: 16px; }
+      .hud-btn { height: 30px; padding: 0 7px; font-size: 0.69rem; }
+      .gesture-guide-bar { display: none; }
+      .bottom-dock { gap: 5px; padding: 6px 8px; border-radius: 16px; }
       .ai-panel { left: 10px; right: 10px; width: calc(100% - 20px); bottom: 88px; max-height: 44dvh; padding: 10px; }
       .ai-mini-pill { bottom: 88px; }
       .ai-card-body { grid-template-columns: 94px 1fr; gap: 8px; }
       .char-stage { width: 94px; height: 98px; }
       .finger-test-grid { grid-template-columns: repeat(2, 1fr); }
       .feature-matrix { grid-template-columns: 1fr; }
-      .left-studio-drawer { width: calc(100vw - 20px); bottom: 88px; }
+      .left-studio-drawer { top: 126px; width: calc(100vw - 20px); bottom: 88px; }
+      .studio-overlay-view { padding-top: 124px; }
     }
   </style>
 </head>
@@ -607,7 +615,6 @@
       <button class="hud-btn" id="closeStudioDrawerBtn" style="height:24px;padding:0 6px;">✕</button>
     </div>
 
-    <!-- Brushes -->
     <div class="drawer-section">
       <div class="drawer-sec-title"><span>Brushes</span><span id="activeBrushLbl">NEON</span></div>
       <div class="brush-grid" id="brushTypeGrid">
@@ -630,7 +637,6 @@
       </div>
     </div>
 
-    <!-- Smart Drawing & Canvas -->
     <div class="drawer-section">
       <div class="drawer-sec-title"><span>Smart Shape &amp; Canvas</span></div>
       <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">
@@ -658,7 +664,6 @@
       </div>
     </div>
 
-    <!-- Layer Manager -->
     <div class="drawer-section">
       <div class="drawer-sec-title">
         <span>Layers (<span id="layerCountLbl">1</span>)</span>
@@ -671,7 +676,6 @@
     </div>
   </aside>
 
-  <!-- Voice Listening Indicator Pill -->
   <div class="voice-live-pill hidden" id="voiceLivePill">
     <span>🎙 Listening:</span>
     <span id="voiceTranscriptText" style="color:var(--cyan);">Say a command...</span>
@@ -741,7 +745,6 @@
       </div>
     </div>
 
-    <!-- Advanced Multi-Interpretation, Step-by-Step & Non-Destructive Guide Suggestions -->
     <div class="ai-adv-box hidden" id="aiAdvancedBox">
       <div style="font-size:0.64rem;font-weight:700;color:var(--muted);text-transform:uppercase;">Possible Interpretations</div>
       <div class="ai-interp-row" id="aiInterpretationsRow"></div>
@@ -765,9 +768,7 @@
     <span>🤖 ASVIRO:</span><span id="aiMiniLabel" style="color:var(--cyan);">Result</span><span>▲</span>
   </button>
 
-  <!-- ======================================================================= -->
-  <!-- DEDICATED WORKSPACE 2: SKETCH TO 3D STUDIO                              -->
-  <!-- ======================================================================= -->
+  <!-- DEDICATED WORKSPACE 2: SKETCH TO 3D STUDIO -->
   <section class="studio-overlay-view hidden" id="view3dStudio" aria-label="Sketch to 3D Studio">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
       <div>
@@ -781,7 +782,6 @@
     </div>
 
     <div class="studio-3d-layout">
-      <!-- Left Column: Sketch Input & Generation Pipeline -->
       <div class="studio-card">
         <div class="drawer-sec-title"><span>1. Sketch &amp; AI 3D Blueprint</span></div>
         <div style="display:flex;gap:9px;align-items:center;">
@@ -814,7 +814,6 @@
         <button class="start-cta" id="s3dGenerateBtn" style="padding:10px 14px;font-size:0.82rem;margin-top:4px;">🚀 Generate 3D Model</button>
         <button class="secondary-cta" id="s3dProceduralFallbackBtn" style="margin-top:2px;font-size:0.72rem;">🔧 Build Local Procedural 3D Preview</button>
 
-        <!-- Job Status & Provider Setup Info -->
         <div style="padding:8px;border-radius:11px;background:rgba(3,7,18,0.65);border:1px solid var(--border-soft);font-size:0.7rem;">
           <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
             <span style="color:var(--muted);">Job Status:</span>
@@ -832,7 +831,6 @@
         </div>
       </div>
 
-      <!-- Center Column: Three.js 3D Viewport -->
       <div class="viewport-3d-wrap" id="viewport3dWrap">
         <div id="studio3dCanvasHost"></div>
         <div class="vp-hud-top">
@@ -855,7 +853,6 @@
         </div>
       </div>
 
-      <!-- Right Column: Material, Color, Lighting & Transform Inspector -->
       <div class="studio-card">
         <div class="drawer-sec-title"><span>3D Material &amp; Scene Inspector</span></div>
         <div class="mini-slider-row">
@@ -907,9 +904,7 @@
     </div>
   </section>
 
-  <!-- ======================================================================= -->
-  <!-- DEDICATED WORKSPACE 3: ASVIRO FACE VISION (PRIVACY-FIRST)               -->
-  <!-- ======================================================================= -->
+  <!-- DEDICATED WORKSPACE 3: ASVIRO FACE VISION (PRIVACY-FIRST) -->
   <section class="studio-overlay-view hidden" id="viewFaceVision" aria-label="ASVIRO Face Vision">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;max-width:1120px;width:100%;margin:0 auto;">
       <div>
@@ -963,9 +958,7 @@
     </div>
   </section>
 
-  <!-- ======================================================================= -->
-  <!-- DEDICATED WORKSPACE 4: INTERACTIVE 3D AI CHARACTER STAGE                -->
-  <!-- ======================================================================= -->
+  <!-- DEDICATED WORKSPACE 4: INTERACTIVE 3D AI CHARACTER STAGE -->
   <section class="studio-overlay-view hidden" id="viewCharacterStudio" aria-label="Interactive AI Character">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;max-width:980px;width:100%;margin:0 auto;">
       <div>
@@ -1133,13 +1126,13 @@
 
   <script type="module">
     import { FilesetResolver, HandLandmarker, FaceLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/vision_bundle.mjs";
-    import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.174.0/build/three.module.js";
-    import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.174.0/examples/jsm/controls/OrbitControls.js";
-    import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.174.0/examples/jsm/loaders/GLTFLoader.js";
-    import { GLTFExporter } from "https://cdn.jsdelivr.net/npm/three@0.174.0/examples/jsm/exporters/GLTFExporter.js";
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 
     // =========================================================================
-    // 1. PREFERENCES & ONE-EURO FILTER (PRESERVED)
+    // 1. PREFERENCES & ONE-EURO FILTER
     // =========================================================================
     const PREFS_KEY = "asviro_airsketch_prefs_v2";
     const DEFAULT_PREFS = {
@@ -1202,7 +1195,6 @@
     const fingerState = { T: false, I: false, M: false, R: false, P: false };
     const HAND_CONNECTIONS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 
-    // Layer Manager State
     const layerManager = {
       layers: [],
       activeId: null,
@@ -1211,11 +1203,11 @@
 
     const viewTransform = { scale: 1, panX: 0, panY: 0, isPanning: false, panStartX: 0, panStartY: 0 };
     let pendingShapeCandidate = null;
-    let aiGhostGuide = null; // Non-destructive AI guide overlay
+    let aiGhostGuide = null;
 
     const app = {
       tool: "brush", activeStrokeTool: "brush", cameraActive: false, stream: null,
-      visionFileset: null, handLandmarker: null, faceLandmarker: null,
+      visionFileset: null, handLandmarker: null,
       lastVideoTime: -1, camView: "full", isDrawing: false, pointerSource: null, strokePts: [],
       undoStack: [], redoStack: [], maxHistory: 20, hasInk: false,
       hasHand: false, lostFrames: 0, candidateGesture: "NO_HAND", candidateCount: 0, stableGesture: "NO_HAND",
@@ -1279,7 +1271,6 @@
       const list = $("layerList");
       $("layerCountLbl").textContent = String(layerManager.layers.length);
       list.innerHTML = "";
-      // Render top-most layer first
       for (let i = layerManager.layers.length - 1; i >= 0; i--) {
         const layer = layerManager.layers[i];
         const row = document.createElement("div");
@@ -1597,7 +1588,7 @@
     }
 
     // =========================================================================
-    // 2B. SMART SHAPE RECOGNITION (LINE, ARROW, CIRCLE, RECT, TRIANGLE, STAR)
+    // 2B. SMART SHAPE RECOGNITION
     // =========================================================================
     function recognizeGeometricShape(pts) {
       let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, totalLen = 0;
@@ -1614,7 +1605,6 @@
       const start = pts[0], end = pts[pts.length - 1];
       const endDist = Math.hypot(end.x - start.x, end.y - start.y);
 
-      // 1. Open shapes: Straight Line or Arrow
       if (endDist > diag * 0.65) {
         const ratio = endDist / totalLen;
         if (ratio > 0.91) {
@@ -1623,7 +1613,6 @@
             draw: (ctx) => { ctx.moveTo(start.x, start.y); ctx.lineTo(end.x, end.y); }
           };
         }
-        // Arrow detection: mostly straight shaft with a sharp turn near the end
         const midIdx = Math.floor(pts.length * 0.72);
         const shaftEnd = pts[midIdx];
         const shaftDist = Math.hypot(shaftEnd.x - start.x, shaftEnd.y - start.y);
@@ -1646,17 +1635,14 @@
         return null;
       }
 
-      // 2. Closed shapes: Circle, Star, Triangle, Rectangle
       if (endDist > diag * 0.34) return null;
       const cx = (minX + maxX) * 0.5, cy = (minY + maxY) * 0.5;
       const rx = w * 0.5, ry = h * 0.5;
 
-      // Normalized radial distances from centroid
       const radii = pts.map((p) => Math.hypot((p.x - cx) / Math.max(rx, 1), (p.y - cy) / Math.max(ry, 1)));
       const meanR = radii.reduce((a, b) => a + b, 0) / radii.length;
       const stdR = Math.sqrt(radii.reduce((a, b) => a + (b - meanR) ** 2, 0) / radii.length);
 
-      // Circle / Ellipse check
       if (stdR < 0.13 && Math.abs(meanR - 1) < 0.18) {
         const isCircle = Math.abs(w - h) < Math.max(w, h) * 0.22;
         const rAvg = (rx + ry) * 0.5;
@@ -1669,7 +1655,6 @@
         };
       }
 
-      // Count local radial peaks (smoothed)
       const smoothR = radii.map((_, i) => {
         const a = radii[(i - 1 + radii.length) % radii.length];
         const b = radii[i];
@@ -1746,7 +1731,6 @@
       showToast("Kept original freehand stroke");
     });
 
-    // Pointer Events (with Space+Drag / Middle-click Pan support)
     let spacePressed = false;
     window.addEventListener("keydown", (e) => { if (e.code === "Space" && document.activeElement?.tagName !== "INPUT" && document.activeElement?.tagName !== "TEXTAREA") spacePressed = true; });
     window.addEventListener("keyup", (e) => { if (e.code === "Space") spacePressed = false; });
@@ -1779,7 +1763,7 @@
     drawCanvas.addEventListener("pointercancel", stopPointer);
 
     // =========================================================================
-    // 3. HAND LANDMARKER & FIVE-FINGER GESTURE RECOGNITION (PRESERVED)
+    // 3. HAND LANDMARKER & FIVE-FINGER GESTURE RECOGNITION
     // =========================================================================
     function mapAllLandmarks(lm) {
       const vw = video.videoWidth || 640, vh = video.videoHeight || 480, cw = overlayCanvas.width, ch = overlayCanvas.height;
@@ -1914,6 +1898,7 @@
     const faceVision = {
       enabled: false,
       loading: false,
+      faceLandmarker: null,
       showMesh: true,
       showExpression: true,
       syncCharacter: true,
@@ -2098,7 +2083,7 @@
         $("fvToggleBtn").textContent = "Disable Face Vision";
         $("fvCamBadge").textContent = "FACE VISION: LOCAL ACTIVE";
         showToast("Face Vision Active (100% On-Device)");
-        if (!$("aiPanel").classList.contains("hidden")) await ensureCharacterStage();
+        if (!$("aiPanel").classList.contains("hidden")) await ensureCharacterStage("threeStage");
       } catch (err) {
         showToast(`Face Vision unavailable: ${err.message}`);
       } finally {
@@ -2237,30 +2222,31 @@
     }
 
     function mainFrameLoop(now) {
-      if (app.cameraActive && app.handLandmarker && !document.hidden && video.readyState >= 2 && video.currentTime !== app.lastVideoTime && now - app.lastDetectTime >= app.detectIntervalMs) {
-        app.lastVideoTime = video.currentTime; app.lastDetectTime = now;
-        const t0 = performance.now();
-        const result = app.handLandmarker.detectForVideo(video, now);
-        updateAutoPerformance(performance.now() - t0);
-        const lm = result.landmarks?.[0];
-        if (lm) {
-          app.hasHand = true; app.lostFrames = 0; mapAllLandmarks(lm); updateFingerStates(lm);
-          const raw = classifyGesturePriority(lm);
-          if (raw.name === app.candidateGesture) app.candidateCount++; else { app.candidateGesture = raw.name; app.candidateCount = 1; }
-          if (app.candidateCount >= 2 || raw.name === "OPEN_PALM_PAUSE") app.stableGesture = raw.name;
-          const sx = filterX.filter(mappedX[raw.pointerIdx], now), sy = filterY.filter(mappedY[raw.pointerIdx], now);
-          app.targetX = sx; app.targetY = sy;
-          if (!app.hasCursorPos) { app.renderX = sx; app.renderY = sy; app.hasCursorPos = true; }
-        } else {
-          app.lostFrames++;
-          if (app.lostFrames > 10) {
-            app.hasHand = false; app.hasCursorPos = false; app.stableGesture = "NO_HAND"; app.holdGesture = null; app.holdProgress = 0; app.pinchActive = false; app.drawExitStreak = 0;
-            fingerState.T = fingerState.I = fingerState.M = fingerState.R = fingerState.P = false;
-            filterX.reset(); filterY.reset(); clearAirHover();
-            if (app.isDrawing && app.pointerSource === "gesture") finishStroke();
+      if (app.cameraActive && !document.hidden && video.readyState >= 2) {
+        if (app.handLandmarker && video.currentTime !== app.lastVideoTime && now - app.lastDetectTime >= app.detectIntervalMs) {
+          app.lastVideoTime = video.currentTime; app.lastDetectTime = now;
+          const t0 = performance.now();
+          const result = app.handLandmarker.detectForVideo(video, now);
+          updateAutoPerformance(performance.now() - t0);
+          const lm = result.landmarks?.[0];
+          if (lm) {
+            app.hasHand = true; app.lostFrames = 0; mapAllLandmarks(lm); updateFingerStates(lm);
+            const raw = classifyGesturePriority(lm);
+            if (raw.name === app.candidateGesture) app.candidateCount++; else { app.candidateGesture = raw.name; app.candidateCount = 1; }
+            if (app.candidateCount >= 2 || raw.name === "OPEN_PALM_PAUSE") app.stableGesture = raw.name;
+            const sx = filterX.filter(mappedX[raw.pointerIdx], now), sy = filterY.filter(mappedY[raw.pointerIdx], now);
+            app.targetX = sx; app.targetY = sy;
+            if (!app.hasCursorPos) { app.renderX = sx; app.renderY = sy; app.hasCursorPos = true; }
+          } else {
+            app.lostFrames++;
+            if (app.lostFrames > 10) {
+              app.hasHand = false; app.hasCursorPos = false; app.stableGesture = "NO_HAND"; app.holdGesture = null; app.holdProgress = 0; app.pinchActive = false; app.drawExitStreak = 0;
+              fingerState.T = fingerState.I = fingerState.M = fingerState.R = fingerState.P = false;
+              filterX.reset(); filterY.reset(); clearAirHover();
+              if (app.isDrawing && app.pointerSource === "gesture") finishStroke();
+            }
           }
         }
-
         processFaceVisionFrame(now);
       }
       if (app.hasHand && app.hasCursorPos) {
@@ -3616,9 +3602,9 @@
 
     function applyCanvasBackground(bgMode) {
       prefs.canvasBg = bgMode;
-      const ws = $("mainWorkspace");
-      ws.classList.remove("bg-void", "bg-slate", "bg-paper", "bg-blueprint");
-      if (bgMode !== "transparent") ws.classList.add(`bg-${bgMode}`);
+      const stage = $("canvasStage");
+      stage.classList.remove("bg-void", "bg-slate", "bg-paper", "bg-blueprint");
+      if (bgMode !== "transparent") stage.classList.add(`bg-${bgMode}`);
       savePrefs();
     }
 
