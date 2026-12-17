@@ -395,7 +395,179 @@
     // =========================================================================
     // 2. THREE.JS VOLUMETRIC HOLOGRAM ENGINE & EXPLODABLE ASSEMBLIES
     // =========================================================================
-// ... existing code ... -->
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 0, 4.4);
+
+    const renderer = new THREE.WebGLRenderer({ canvas: holoCanvas, alpha: true, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    scene.add(new THREE.AmbientLight(0xdbeafe, 0.9));
+    const keyLight = new THREE.PointLight(0x00e5ff, 2.4, 20);
+    keyLight.position.set(2.5, 3, 4);
+    const rimLight = new THREE.PointLight(0x38bdf8, 1.6, 20);
+    rimLight.position.set(-3, -2, 3);
+    scene.add(keyLight, rimLight);
+
+    const holoRoot = new THREE.Group();
+    scene.add(holoRoot);
+
+    const subParts = [];
+    const raycaster = new THREE.Raycaster();
+
+    function createHoloMaterial(hexColor, opacity = 0.72, wireframe = false) {
+      return new THREE.MeshStandardMaterial({
+        color: hexColor,
+        emissive: hexColor,
+        emissiveIntensity: 0.75,
+        roughness: 0.22,
+        metalness: 0.3,
+        transparent: true,
+        opacity,
+        wireframe,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+    }
+
+    function registerPart(mesh, name, desc, explodeVec) {
+      const partObj = {
+        mesh,
+        name,
+        desc,
+        basePos: mesh.position.clone(),
+        explodeVec: explodeVec.clone(),
+        origColor: mesh.material.color.getHex(),
+        origEmissive: mesh.material.emissive.getHex()
+      };
+      mesh.userData.partRef = partObj;
+      holoRoot.add(mesh);
+      subParts.push(partObj);
+      return partObj;
+    }
+
+    function clearHologramModel() {
+      while (holoRoot.children.length > 0) {
+        const child = holoRoot.children[0];
+        holoRoot.remove(child);
+        child.traverse((node) => {
+          if (node.geometry) node.geometry.dispose();
+          if (node.material) {
+            (Array.isArray(node.material) ? node.material : [node.material]).forEach((m) => m.dispose());
+          }
+        });
+      }
+      subParts.length = 0;
+      state.selectedPart = null;
+      $("partInspector").classList.add("hidden");
+    }
+
+    function buildHologramModel(modelKey) {
+      state.activeModelKey = modelKey;
+      clearHologramModel();
+
+      if (modelKey === "reactor") {
+        $("modelTitleHud").textContent = "ARC REACTOR MK-VII";
+
+        const plasmaCore = new THREE.Mesh(
+          new THREE.SphereGeometry(0.36, 24, 24),
+          createHoloMaterial(0xe0f2fe, 0.92)
+        );
+        registerPart(
+          plasmaCore,
+          "PLASMA CORE",
+          "High-density palladium-free containment core generating 8 GJ/s clean arc energy.",
+          new THREE.Vector3(0, 0, 1.35)
+        );
+
+        const containmentRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.58, 0.06, 16, 48),
+          createHoloMaterial(0x00e5ff, 0.82)
+        );
+        registerPart(
+          containmentRing,
+          "CONTAINMENT RING",
+          "Primary magnetic plasma stabilizer ring.",
+          new THREE.Vector3(0, 0, 0.85)
+        );
+
+        for (let i = 0; i < 8; i++) {
+          const angle = (i * Math.PI * 2) / 8;
+          const coil = new THREE.Mesh(
+            new THREE.BoxGeometry(0.22, 0.34, 0.18),
+            createHoloMaterial(0x38bdf8, 0.76)
+          );
+          coil.position.set(Math.cos(angle) * 0.86, Math.sin(angle) * 0.86, 0.12);
+          coil.rotation.z = angle + Math.PI * 0.5;
+          registerPart(
+            coil,
+            `FLUX COIL 0${i + 1}`,
+            "Superconducting electromagnetic induction winding.",
+            new THREE.Vector3(Math.cos(angle) * 0.95, Math.sin(angle) * 0.95, 0.35)
+          );
+        }
+
+        const innerAperture = new THREE.Mesh(
+          new THREE.TorusGeometry(0.92, 0.045, 12, 48),
+          createHoloMaterial(0x7dd3fc, 0.68)
+        );
+        innerAperture.position.z = -0.18;
+        registerPart(
+          innerAperture,
+          "APERTURE LATTICE",
+          "Thermal-harmonic optical baffle ring.",
+          new THREE.Vector3(0, 0, -0.55)
+        );
+
+        const outerCasing = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.16, 1.24, 0.36, 36, 1, true),
+          createHoloMaterial(0x0284c7, 0.52)
+        );
+        outerCasing.rotation.x = Math.PI * 0.5;
+        outerCasing.position.z = -0.32;
+        registerPart(
+          outerCasing,
+          "TITANIUM CASING",
+          "Reinforced outer chassis with integrated heat-sink fins.",
+          new THREE.Vector3(0, 0, -1.25)
+        );
+      } else if (modelKey === "helmet") {
+        $("modelTitleHud").textContent = "MARK-L CYBER HELMET";
+
+        const dome = new THREE.Mesh(
+          new THREE.SphereGeometry(0.95, 28, 22, 0, Math.PI * 2, 0, Math.PI * 0.62),
+          createHoloMaterial(0x0284c7, 0.56)
+        );
+        dome.position.y = 0.12;
+        registerPart(dome, "CRANIAL SHELL", "Titanium-gold alloy upper protective dome.", new THREE.Vector3(0, 1.05, -0.25));
+
+        const faceplate = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.76, 0.58, 1.15, 20, 1, true, -Math.PI * 0.38, Math.PI * 0.76),
+          createHoloMaterial(0x00e5ff, 0.72)
+        );
+        faceplate.position.set(0, -0.05, 0.24);
+        registerPart(faceplate, "FACEPLATE VISOR", "Motorized front armor plate with HUD projection.", new THREE.Vector3(0, 0.22, 1.35));
+
+        const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.08), createHoloMaterial(0xe0f2fe, 0.96));
+        eyeL.position.set(-0.28, 0.14, 0.94);
+        eyeL.rotation.z = -0.14;
+        registerPart(eyeL, "OPTIC SENSOR L", "Multi-spectrum augmented targeting lens.", new THREE.Vector3(-0.55, 0.35, 1.65));
+
+        const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.08), createHoloMaterial(0xe0f2fe, 0.96));
+        eyeR.position.set(0.28, 0.14, 0.94);
+        eyeR.rotation.z = 0.14;
+        registerPart(eyeR, "OPTIC SENSOR R", "Multi-spectrum augmented targeting lens.", new THREE.Vector3(0.55, 0.35, 1.65));
+
+        const jaw = new THREE.Mesh(
+          new THREE.TorusGeometry(0.64, 0.14, 12, 28, Math.PI),
+          createHoloMaterial(0x38bdf8, 0.66)
+        );
+        jaw.rotation.set(Math.PI * 0.65, 0, Math.PI);
+        jaw.position.set(0, -0.56, 0.18);
+        registerPart(jaw, "MANDIBLE GUARD", "Articulated lower chin & comms module.", new THREE.Vector3(0, -1.05, 0.75));
+
         const core = new THREE.Mesh(
           new THREE.OctahedronGeometry(0.45, 1),
           createHoloMaterial(0x38bdf8, 0.42, true)
@@ -404,7 +576,6 @@
       } else if (modelKey === "atom") {
         $("modelTitleHud").textContent = "QUANTUM ATOM (C-12)";
 
-        // 1. Strong Nuclear Force Containment Core
         const nuclearField = new THREE.Mesh(
           new THREE.IcosahedronGeometry(0.32, 1),
           createHoloMaterial(0x38bdf8, 0.28, true)
@@ -416,7 +587,6 @@
           new THREE.Vector3(0, 0, 0)
         );
 
-        // 2. 6 Protons (+1e) & 6 Neutrons (0e) packed in 3D that separate when exploded
         const nucleonDirs = [
           new THREE.Vector3(1, 0.4, 0.3), new THREE.Vector3(-1, -0.4, -0.3),
           new THREE.Vector3(0.3, 1, -0.4), new THREE.Vector3(-0.3, -1, 0.4),
@@ -441,11 +611,10 @@
             isProton
               ? `Positively charged baryon (+1.602×10⁻¹⁹ C, u-u-d quarks) defining atomic number Z=6.`
               : `Neutral baryon (0 C, u-d-d quarks) stabilizing nuclear binding energy against electrostatic repulsion.`,
-            dir.clone().multiplyScalar(0.46)
+            dir.clone().multiplyScalar(0.54)
           );
         });
 
-        // 3. Inner K-Shell (n=1, 1s²) Orbital Ring + 2 High-Speed Core Electrons
         const kTilt = new THREE.Euler(0.35, 0.25, 0.15);
         const kShellRing = new THREE.Mesh(
           new THREE.TorusGeometry(0.64, 0.016, 12, 64),
@@ -478,21 +647,20 @@
           };
           registerPart(
             eMesh,
-            `1s CORE ELECTRON 0${i + 1}`,
+            `1s ELECTRON 0${i + 1}`,
             `Spin-${i === 0 ? "+1/2" : "-1/2"} core electron (-1e charge, 9.109×10⁻³¹ kg) in K-Shell (n=1).`,
             kExplodeVec
           );
         }
 
-        // 4. Outer L-Shell (n=2, 2s² 2p²) 3 Inclined Elliptical Orbitals + 4 Valence Electrons
         const lShellConfigs = [
           {
             name: "L-SHELL 2s ORBITAL",
             tilt: new THREE.Euler(Math.PI * 0.34, 0.22, 0.4),
             explode: new THREE.Vector3(-0.68, 0.58, 0.28),
             electrons: [
-              { label: "VALENCE e⁻ [2s-1]", phase: 0.2, speed: 1.75 },
-              { label: "VALENCE e⁻ [2s-2]", phase: 0.2 + Math.PI, speed: 1.75 }
+              { label: "VALENCE e⁻ 2s-1", phase: 0.2, speed: 1.75 },
+              { label: "VALENCE e⁻ 2s-2", phase: 0.2 + Math.PI, speed: 1.75 }
             ]
           },
           {
@@ -500,7 +668,7 @@
             tilt: new THREE.Euler(-Math.PI * 0.34, -0.25, -0.45),
             explode: new THREE.Vector3(0.72, -0.52, 0.32),
             electrons: [
-              { label: "VALENCE e⁻ [2px]", phase: 1.1, speed: 1.55 }
+              { label: "VALENCE e⁻ 2px", phase: 1.1, speed: 1.55 }
             ]
           },
           {
@@ -508,7 +676,7 @@
             tilt: new THREE.Euler(0.18, Math.PI * 0.42, 1.05),
             explode: new THREE.Vector3(0.15, -0.78, -0.45),
             electrons: [
-              { label: "VALENCE e⁻ [2py]", phase: 2.4, speed: 1.62 }
+              { label: "VALENCE e⁻ 2py", phase: 2.4, speed: 1.62 }
             ]
           }
         ];
@@ -551,7 +719,6 @@
           });
         });
 
-        // 5. Outer Quantum Probability Wave Envelope (|ψ|²)
         const waveEnvelope = new THREE.Mesh(
           new THREE.SphereGeometry(1.36, 24, 18),
           createHoloMaterial(0x0284c7, 0.16, true)
@@ -892,35 +1059,47 @@
     function drawPartCalloutLabels() {
       if (!state.showLabels || state.explodeFactor < 0.15) return;
       hudCtx.save();
+      const centerProj = holoRoot.position.clone().project(camera);
+      const cx = (centerProj.x * 0.5 + 0.5) * hudCanvas.width;
+      const cy = (-centerProj.y * 0.5 + 0.5) * hudCanvas.height;
+
       const proj = new THREE.Vector3();
       for (let i = 0; i < subParts.length; i++) {
         const part = subParts[i];
+        // When partially exploded on the 23-part atom, keep nucleon labels uncluttered until >65% exploded
+        if (state.activeModelKey === "atom" && state.explodeFactor < 0.65 && (part.name.startsWith("PROTON") || part.name.startsWith("NEUTRON")) && !part.name.endsWith("#01")) {
+          continue;
+        }
+
         part.mesh.getWorldPosition(proj);
         proj.project(camera);
         if (proj.z > 1) continue;
 
         const sx = (proj.x * 0.5 + 0.5) * hudCanvas.width;
         const sy = (-proj.y * 0.5 + 0.5) * hudCanvas.height;
-        const offsetX = sx >= hudCanvas.width * 0.5 ? 46 : -136;
-        const lx = sx + offsetX;
-        const ly = sy - 18;
+        const isRight = sx >= cx;
+        const boxW = 98, boxH = 18;
+        const elbowX = sx + (isRight ? 28 : -28);
+        const elbowY = sy + (sy >= cy ? 14 : -14);
+        const lx = Math.max(8, Math.min(hudCanvas.width - boxW - 8, isRight ? elbowX + 8 : elbowX - boxW - 8));
+        const ly = Math.max(54, Math.min(hudCanvas.height - 74, elbowY - 9));
 
         const isSel = state.selectedPart === part;
         hudCtx.strokeStyle = isSel ? "#fb923c" : "rgba(56, 189, 248, 0.72)";
         hudCtx.lineWidth = 1.2;
         hudCtx.beginPath();
         hudCtx.moveTo(sx, sy);
-        hudCtx.lineTo(sx + (offsetX > 0 ? 38 : -10), ly + 8);
-        hudCtx.lineTo(lx + (offsetX > 0 ? 0 : 90), ly + 8);
+        hudCtx.lineTo(elbowX, ly + 9);
+        hudCtx.lineTo(isRight ? lx : lx + boxW, ly + 9);
         hudCtx.stroke();
 
-        hudCtx.fillStyle = isSel ? "rgba(67, 20, 7, 0.85)" : "rgba(4, 15, 34, 0.78)";
-        hudCtx.fillRect(lx, ly, 92, 18);
-        hudCtx.strokeRect(lx, ly, 92, 18);
+        hudCtx.fillStyle = isSel ? "rgba(67, 20, 7, 0.88)" : "rgba(4, 15, 34, 0.82)";
+        hudCtx.fillRect(lx, ly, boxW, boxH);
+        hudCtx.strokeRect(lx, ly, boxW, boxH);
 
         hudCtx.fillStyle = isSel ? "#fdba74" : "#e0f2fe";
         hudCtx.font = "bold 8.5px monospace";
-        hudCtx.fillText(part.name.slice(0, 14), lx + 5, ly + 12);
+        hudCtx.fillText(part.name.slice(0, 15), lx + 5, ly + 12);
       }
       hudCtx.restore();
     }
@@ -1204,19 +1383,38 @@
       try {
         const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm");
         const modelUrl = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
-        state.handLandmarker = await HandLandmarker.createFromOptions(vision, {
-          baseOptions: { modelAssetPath: modelUrl, delegate: "GPU" },
-          runningMode: "VIDEO",
-          numHands: 2,
-          minHandDetectionConfidence: 0.5,
-          minHandPresenceConfidence: 0.5,
-          minTrackingConfidence: 0.5
-        });
+        try {
+          state.handLandmarker = await HandLandmarker.createFromOptions(vision, {
+            baseOptions: { modelAssetPath: modelUrl, delegate: "GPU" },
+            runningMode: "VIDEO",
+            numHands: 2,
+            minHandDetectionConfidence: 0.5,
+            minHandPresenceConfidence: 0.5,
+            minTrackingConfidence: 0.5
+          });
+        } catch {
+          state.handLandmarker = await HandLandmarker.createFromOptions(vision, {
+            baseOptions: { modelAssetPath: modelUrl, delegate: "CPU" },
+            runningMode: "VIDEO",
+            numHands: 2,
+            minHandDetectionConfidence: 0.5,
+            minHandPresenceConfidence: 0.5,
+            minTrackingConfidence: 0.5
+          });
+        }
 
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: false
-        });
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "user" },
+            audio: false
+          });
+        }
         video.srcObject = stream;
         await new Promise((res) => { video.onloadedmetadata = () => { video.play(); res(); }; });
         state.cameraActive = true;
