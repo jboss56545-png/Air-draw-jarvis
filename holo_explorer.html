@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>HOLO-EXPLORER — Spatial 3D Hologram &amp; Dual-Hand AR Studio</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.174.0/build/three.module.js"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --bg-void: #020612;
+      --glass: rgba(5, 16, 36, 0.72);
+      --glass-strong: rgba(4, 12, 28, 0.92);
+      --cyan: #38bdf8;
+      --cyan-bright: #7dd3fc;
+      --holo-core: #00e5ff;
+      --amber: #fb923c;
+      --emerald: #34d399;
+      --border-holo: rgba(56, 189, 248, 0.42);
+      --text: #e0f2fe;
+      --muted: rgba(186, 230, 253, 0.75);
+      --font-hud: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --font-ui: "Inter", system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--bg-void); color: var(--text); font-family: var(--font-hud);
+    }
+
+    /* Fullscreen Live AR Stage */
+    .ar-stage {
+      position: relative; width: 100vw; height: 100vh; height: 100dvh; overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #081834 0%, #020612 78%);
+    }
+
+    #webcam {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; z-index: 1;
+      transition: filter 0.25s ease, opacity 0.25s ease;
+    }
+    #webcam.mirrored { transform: scaleX(-1); }
+    #webcam.bw-mode { filter: grayscale(100%) contrast(1.18); }
+    #webcam.depth-boost { filter: contrast(1.32) saturate(0.35) brightness(0.85); }
+    #webcam.bw-mode.depth-boost { filter: grayscale(100%) contrast(1.45) brightness(0.8); }
+
+    /* Dimmer layer so additive holograms glow like real volumetric projections */
+    .dim-overlay {
+      position: absolute; inset: 0; z-index: 2; pointer-events: none;
+      background: radial-gradient(circle at 50% 45%, rgba(2, 10, 26, 0.25), rgba(1, 5, 14, 0.85));
+      opacity: 0.40;
+      transition: opacity 0.15s ease;
+    }
+
+    #holo3dCanvas {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      z-index: 3; touch-action: none;
+    }
+
+    #hudOverlayCanvas {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      z-index: 4; pointer-events: none;
+    }
+
+    /* Subtle sci-fi scanlines & corner brackets */
+    .scanlines {
+      position: absolute; inset: 0; z-index: 5; pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(56, 189, 248, 0.025) 0px,
+        rgba(56, 189, 248, 0.025) 1px,
+        transparent 1px,
+        transparent 4px
+      );
+    }
+
+    /* Top-Left Telemetry & Quick Controls */
+    .top-left-hud {
+      position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; z-index: 20;
+      display: flex; flex-direction: column; gap: 6px; max-width: 240px;
+    }
+    .hud-tag {
+      padding: 6px 10px; border-radius: 6px;
+      background: var(--glass); border: 1px solid var(--border-holo);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      font-size: 0.68rem; letter-spacing: 0.08em; color: var(--cyan-bright);
+      box-shadow: 0 0 18px rgba(0, 229, 255, 0.16);
+    }
+    .hud-tag strong { color: #fff; display: block; font-size: 0.74rem; margin-bottom: 2px; }
+
+    /* Top-Right Holo Control Stack (matching video layout) */
+    .top-right-controls {
+      position: fixed; top: max(12px, env(safe-area-inset-top)); right: 12px; z-index: 20;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 7px;
+    }
+    .holo-pill-btn {
+      appearance: none;
+      background: rgba(8, 24, 52, 0.76);
+      border: 1.5px solid var(--border-holo);
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-family: var(--font-hud);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.18), inset 0 0 8px rgba(56, 189, 248, 0.12);
+      transition: 0.15s ease;
+    }
+    .holo-pill-btn:hover {
+      border-color: var(--holo-core);
+      background: rgba(0, 229, 255, 0.18);
+      box-shadow: 0 0 18px rgba(0, 229, 255, 0.38);
+    }
+    .holo-pill-btn.active {
+      border-color: var(--holo-core);
+      color: #ffffff;
+      background: rgba(0, 229, 255, 0.24);
+    }
+
+    .dim-control-box {
+      display: flex; align-items: center; gap: 8px;
+      padding: 7px 12px; border-radius: 6px;
+      background: rgba(8, 24, 52, 0.76);
+      border: 1.5px solid var(--border-holo);
+      backdrop-filter: blur(8px);
+      font-size: 0.71rem; font-weight: 700; letter-spacing: 0.08em;
+    }
+    .dim-control-box input[type="range"] {
+      -webkit-appearance: none; appearance: none;
+      width: 82px; height: 4px; border-radius: 99px;
+      background: rgba(56, 189, 248, 0.3); outline: none; cursor: pointer;
+    }
+    .dim-control-box input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 14px; height: 14px; border-radius: 50%;
+      background: var(--holo-core); border: 2px solid #fff;
+      box-shadow: 0 0 10px var(--holo-core); cursor: pointer;
+    }
+
+    /* Quick Action Bar for Mobile & One-Tap Testing */
+    .quick-action-strip {
+      position: fixed; left: 12px; top: 50%; transform: translateY(-50%); z-index: 20;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .qa-btn {
+      appearance: none; padding: 7px 10px; border-radius: 6px;
+      background: rgba(6, 18, 40, 0.78); border: 1px solid var(--border-holo);
+      color: var(--cyan-bright); font-family: var(--font-hud); font-size: 0.67rem;
+      font-weight: 700; letter-spacing: 0.06em; cursor: pointer; text-align: left;
+      backdrop-filter: blur(6px); transition: 0.14s ease;
+    }
+    .qa-btn:hover { background: rgba(0, 229, 255, 0.2); color: #fff; border-color: var(--holo-core); }
+
+    /* Part Inspector Card (appears when pinching/tapping an exploded part) */
+    .part-inspector {
+      position: fixed; right: 12px; bottom: 88px; z-index: 22;
+      width: 270px; max-width: calc(100vw - 24px);
+      padding: 11px 13px; border-radius: 8px;
+      background: var(--glass-strong); border: 1.5px solid var(--amber);
+      box-shadow: 0 0 24px rgba(251, 146, 60, 0.28);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .part-inspector.hidden { opacity: 0; pointer-events: none; transform: translateY(10px); }
+    .pi-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.72rem; font-weight: 800; color: var(--amber);
+      letter-spacing: 0.08em; margin-bottom: 5px;
+    }
+    .pi-desc { font-family: var(--font-ui); font-size: 0.74rem; color: var(--text); line-height: 1.4; }
+    .pi-meta { margin-top: 6px; font-size: 0.65rem; color: var(--cyan-bright); }
+
+    /* Bottom Subtitle & Brand Footer (matching video) */
+    .bottom-hud-footer {
+      position: fixed; bottom: max(10px, env(safe-area-inset-bottom)); left: 12px; right: 12px; z-index: 20;
+      display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none;
+    }
+    .gesture-legend {
+      max-width: 860px; text-align: center;
+      padding: 6px 12px; border-radius: 6px;
+      background: rgba(2, 8, 22, 0.68); border: 1px solid rgba(56, 189, 248, 0.22);
+      font-size: 0.64rem; line-height: 1.45; letter-spacing: 0.06em; color: #e0f2fe;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+    }
+    .brand-watermark {
+      font-size: 0.76rem; font-weight: 800; letter-spacing: 0.16em;
+      color: rgba(224, 242, 254, 0.88);
+      text-shadow: 0 0 12px rgba(0, 229, 255, 0.55);
+    }
+
+    /* Startup Modal */
+    .startup-backdrop {
+      position: fixed; inset: 0; z-index: 40;
+      background: rgba(2, 6, 18, 0.84); backdrop-filter: blur(10px);
+      display: grid; place-items: center; padding: 16px;
+    }
+    .startup-backdrop.hidden { display: none; }
+    .startup-box {
+      width: 100%; max-width: 470px; border-radius: 14px; padding: 22px;
+      background: var(--glass-strong); border: 1.5px solid var(--border-holo);
+      box-shadow: 0 0 40px rgba(0, 229, 255, 0.22); text-align: center;
+    }
+    .startup-box h1 { font-size: 1.25rem; letter-spacing: 0.12em; color: var(--holo-core); margin-bottom: 6px; }
+    .startup-box p { font-family: var(--font-ui); font-size: 0.82rem; color: var(--muted); line-height: 1.5; margin-bottom: 14px; }
+    .gesture-cards {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: left; margin-bottom: 16px;
+    }
+    .g-card {
+      padding: 8px 10px; border-radius: 8px;
+      background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25);
+      font-size: 0.68rem; color: var(--text);
+    }
+    .g-card span { display: block; color: var(--holo-core); font-weight: 800; margin-bottom: 2px; }
+    .cta-primary {
+      width: 100%; padding: 12px; border-radius: 8px; border: none;
+      background: linear-gradient(135deg, #00e5ff, #2563eb);
+      color: #020612; font-family: var(--font-hud); font-size: 0.84rem; font-weight: 800;
+      letter-spacing: 0.08em; cursor: pointer; box-shadow: 0 0 22px rgba(0, 229, 255, 0.4);
+    }
+    .cta-secondary {
+      width: 100%; margin-top: 8px; padding: 9px; border-radius: 8px;
+      background: transparent; border: 1px solid var(--border-holo);
+      color: var(--muted); font-family: var(--font-hud); font-size: 0.74rem; cursor: pointer;
+    }
+
+    @media (max-width: 720px) {
+      .quick-action-strip {
+        top: auto; bottom: 86px; left: 10px; transform: none;
+        flex-direction: row; flex-wrap: wrap; max-width: calc(100vw - 20px);
+      }
+      .gesture-legend { display: none; }
+      .top-left-hud { max-width: 175px; }
+      .gesture-cards { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="ar-stage" id="arStage">
+    <video id="webcam" class="mirrored" autoplay playsinline muted></video>
+    <div class="dim-overlay" id="dimOverlay"></div>
+    <canvas id="holo3dCanvas"></canvas>
+    <canvas id="hudOverlayCanvas"></canvas>
+    <div class="scanlines"></div>
+  </div>
+
+  <!-- Top-Left Hologram Status -->
+  <div class="top-left-hud">
+    <div class="hud-tag">
+      <strong id="modelTitleHud">ARC REACTOR MK-VII</strong>
+      <span id="modelStateHud">STATE: ASSEMBLED | SCALE 1.00x</span>
+    </div>
+    <div class="hud-tag" id="trackingStatusHud">
+      TRACKING: STANDBY
+    </div>
+  </div>
+
+  <!-- Top-Right Controls (Exact Video Layout) -->
+  <div class="top-right-controls">
+    <button class="holo-pill-btn active" id="mirrorBtn">MIRROR ON</button>
+    <button class="holo-pill-btn" id="depthBtn">DEPTH BOOST OFF</button>
+    <button class="holo-pill-btn" id="bwBtn">B&amp;W OFF</button>
+    <button class="holo-pill-btn active" id="camSelectBtn">WEBCAM LIVE</button>
+    <div class="dim-control-box">
+      <span>DIM</span>
+      <input type="range" id="dimSlider" min="0" max="85" value="40" />
+      <span id="dimVal">40%</span>
+    </div>
+  </div>
+
+  <!-- Left Quick Hologram Triggers -->
+  <div class="quick-action-strip">
+    <button class="qa-btn" id="spawnMenuBtn">◎ SPAWN MENU</button>
+    <button class="qa-btn" id="explodeToggleBtn">✦ EXPLODE / ASSEMBLE</button>
+    <button class="qa-btn" id="labelsToggleBtn">◈ LABELS: ON</button>
+    <button class="qa-btn" id="debugToggleBtn">☍ SKELETON: ON</button>
+    <button class="qa-btn" id="resetHoloBtn">↺ RESET HOLOGRAM</button>
+  </div>
+
+  <!-- Sub-Part Inspector Card -->
+  <aside class="part-inspector hidden" id="partInspector">
+    <div class="pi-head">
+      <span id="piTitle">PLASMA CORE</span>
+      <button id="closePiBtn" style="background:none;border:none;color:#fb923c;cursor:pointer;font-weight:800;">✕</button>
+    </div>
+    <div class="pi-desc" id="piDesc">High-density palladium-free containment core generating 8 GJ/s clean arc energy.</div>
+    <div class="pi-meta" id="piMeta">PINCH &amp; DRAG TO ISOLATE • TAP CLAP TO REASSEMBLE</div>
+  </aside>
+
+  <!-- Bottom Gesture Guide & Watermark -->
+  <div class="bottom-hud-footer">
+    <div class="gesture-legend">
+      PINCH &amp; HOLD (OR DOUBLE-CLICK): SPAWN MENU • FIST: MOVE • POINT &amp; FLICK: SPIN • 2 HANDS PULL APART / TWIST CCW: EXPLODE • CLAP / TWIST CW: ASSEMBLE • PINCH PART: INSPECT • [M] MIRROR • [B] B&amp;W • [E] EXPLODE • [A] ASSEMBLE
+    </div>
+    <div class="brand-watermark">HOLO-EXPLORER • SPATIAL AR STUDIO</div>
+  </div>
+
+  <!-- Startup Modal -->
+  <div class="startup-backdrop" id="startupModal">
+    <div class="startup-box">
+      <h1>HOLO-EXPLORER AR</h1>
+      <p>Project interactive, multi-part 3D sci-fi holograms over your live camera feed and manipulate them with dual-hand gestures or touch/mouse.</p>
+      <div class="gesture-cards">
+        <div class="g-card"><span>👌 PINCH &amp; HOLD</span>Spawns the floating radial hologram menu at your hand.</div>
+        <div class="g-card"><span>🙌 2 HANDS APART</span>Pulls 3D mechanical parts apart into exploded view.</div>
+        <div class="g-card"><span>✊ FIST / ☝️ POINT</span>Grab &amp; move in 3D space, or flick finger to spin.</div>
+        <div class="g-card"><span>👏 CLAP / HANDS IN</span>Snaps all exploded hologram parts back together.</div>
+      </div>
+      <button class="cta-primary" id="enableCamStartBtn">INITIALIZE CAMERA &amp; DUAL-HAND AR</button>
+      <button class="cta-secondary" id="mouseFallbackStartBtn">LAUNCH WITH MOUSE / TOUCH CONTROLS</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { FilesetResolver, HandLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/vision_bundle.mjs";
+
+    // =========================================================================
+    // 1. STATE & CONFIGURATION
+    // =========================================================================
+    const $ = (id) => document.getElementById(id);
+    const video = $("webcam");
+    const holoCanvas = $("holo3dCanvas");
+    const hudCanvas = $("hudOverlayCanvas");
+    const hudCtx = hudCanvas.getContext("2d");
+
+    const state = {
+      mirror: true,
+      depthBoost: false,
+      bw: false,
+      dimPercent: 40,
+      showLabels: true,
+      showSkeleton: true,
+      cameraActive: false,
+      handLandmarker: null,
+      lastVideoTime: -1,
+
+      // Hologram transform & explosion state
+      activeModelKey: "reactor",
+      holoPos: new THREE.Vector3(0, 0.1, 0),
+      targetHoloPos: new THREE.Vector3(0, 0.1, 0),
+      holoScale: 1.0,
+      targetHoloScale: 1.0,
+      rotX: 0.18,
+      rotY: 0.4,
+      velX: 0,
+      velY: 0.008,
+      explodeFactor: 0,
+      targetExplode: 0,
+      selectedPart: null,
+
+      // Dual-hand tracking buffers
+      hands: [], // [{ handedness, landmarks2D, palmX, palmY, openness, pinch, fist, pinchPoint, distMeters, tiltDeg }]
+      baselinePalmSpan: null,
+      pinchHoldStart: 0,
+      pinchHoldPos: { x: 0, y: 0 },
+      pinchHoldProgress: 0,
+      lastClapTime: 0,
+      shockwave: null, // { x, y, r, alpha }
+
+      // Radial Pie Menu state
+      pieMenu: {
+        open: false,
+        x: window.innerWidth * 0.5,
+        y: window.innerHeight * 0.5,
+        hoveredIndex: -1
+      },
+
+      // Pointer fallback
+      pointerDown: false,
+      pointerButton: 0,
+      lastPointer: { x: 0, y: 0 },
+      lastTapTime: 0
+    };
+
+    const PIE_ITEMS = [
+      { id: "reactor", label: "ARC REACTOR", angleStart: -Math.PI * 0.85, angleEnd: -Math.PI * 0.45 },
+      { id: "helmet", label: "CYBER HELMET", angleStart: -Math.PI * 0.45, angleEnd: -Math.PI * 0.05 },
+      { id: "engine", label: "ION ENGINE", angleStart: -Math.PI * 0.05, angleEnd: Math.PI * 0.35 },
+      { id: "toggle_explode", label: "EXPLODE / JOIN", angleStart: Math.PI * 0.35, angleEnd: Math.PI * 0.75 },
+      { id: "close", label: "CLOSE MENU", angleStart: Math.PI * 0.75, angleEnd: Math.PI * 1.15 }
+    ];
+
+    // =========================================================================
+    // 2. THREE.JS VOLUMETRIC HOLOGRAM ENGINE & EXPLODABLE ASSEMBLIES
+    // =========================================================================
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 0, 5.2);
+
+    const renderer = new THREE.WebGLRenderer({ canvas: holoCanvas, alpha: true, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    const ambientLight = new THREE.AmbientLight(0x7dd3fc, 1.1);
+    const keyLight = new THREE.PointLight(0x00e5ff, 3.2, 20);
+    keyLight.position.set(2.5, 3, 4);
+    const rimLight = new THREE.PointLight(0x38bdf8, 2.4, 20);
+    rimLight.position.set(-3, -2, 3);
+    scene.add(ambientLight, keyLight, rimLight);
+
+    const holoRoot = new THREE.Group();
+    scene.add(holoRoot);
+
+    let subParts = []; // [{ mesh, name, desc, basePos, explodeVec, labelAnchor }]
+    const raycaster = new THREE.Raycaster();
+
+    function createHoloMaterial(hexColor = 0x00e5ff, opacity = 0.58, wireframe = false) {
+      return new THREE.MeshPhysicalMaterial({
+        color: hexColor,
+        emissive: hexColor,
+        emissiveIntensity: 0.75,
+        roughness: 0.15,
+        metalness: 0.2,
+        transparent: true,
+        opacity,
+        wireframe,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+    }
+
+    function clearHologramAssembly() {
+      while (holoRoot.children.length > 0) {
+        const child = holoRoot.children[0];
+        child.traverse((o) => {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material) o.material.dispose();
+        });
+        holoRoot.remove(child);
+      }
+      subParts = [];
+      state.selectedPart = null;
+      $("partInspector").classList.add("hidden");
+    }
+
+    function registerPart(mesh, name, desc, explodeVec) {
+      mesh.userData.partRef = {
+        mesh,
+        name,
+        desc,
+        basePos: mesh.position.clone(),
+        explodeVec: explodeVec.clone(),
+        origColor: mesh.material.color.getHex(),
+        origEmissive: mesh.material.emissive.getHex()
+      };
+      subParts.push(mesh.userData.partRef);
+      holoRoot.add(mesh);
+    }
+
+    function buildHologramModel(modelKey) {
+      clearHologramAssembly();
+      state.activeModelKey = modelKey;
+      state.explodeFactor = 0;
+      state.targetExplode = 0;
+
+      if (modelKey === "reactor") {
+        $("modelTitleHud").textContent = "ARC REACTOR MK-VII";
+
+        // 1. Central Plasma Core
+        const core = new THREE.Mesh(
+          new THREE.SphereGeometry(0.42, 24, 24),
+          createHoloMaterial(0xe0f2fe, 0.88)
+        );
+        registerPart(core, "PLASMA CORE", "High-energy ionized containment sphere delivering 8.0 GJ/s output.", new THREE.Vector3(0, 0, 1.35));
+
+        // 2. Inner Containment Ring
+        const innerRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.65, 0.07, 16, 48),
+          createHoloMaterial(0x00e5ff, 0.72)
+        );
+        registerPart(innerRing, "CONTAINMENT RING", "Magnetic plasma stabilizer keeping core resonance locked.", new THREE.Vector3(0, 0, 0.75));
+
+        // 3. Outer Titanium Casing
+        const casing = new THREE.Mesh(
+          new THREE.TorusGeometry(1.18, 0.14, 18, 60),
+          createHoloMaterial(0x0284c7, 0.55)
+        );
+        registerPart(casing, "TITANIUM CASING", "Primary structural chassis and thermal isolation ring.", new THREE.Vector3(0, 0, -0.55));
+
+        // 4. Wireframe HUD Cage
+        const cage = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.32, 1.32, 0.36, 32, 1, true),
+          createHoloMaterial(0x38bdf8, 0.32, true)
+        );
+        cage.rotation.x = Math.PI * 0.5;
+        registerPart(cage, "FIELD MESH", "Harmonic telemetry grid monitoring radial flux.", new THREE.Vector3(0, 0, -1.1));
+
+        // 5. 8 Electromagnetic Copper Coils arranged radially
+        for (let i = 0; i < 8; i++) {
+          const angle = (i / 8) * Math.PI * 2;
+          const coil = new THREE.Mesh(
+            new THREE.BoxGeometry(0.22, 0.34, 0.24),
+            createHoloMaterial(0x38bdf8, 0.72)
+          );
+          coil.position.set(Math.cos(angle) * 0.94, Math.sin(angle) * 0.94, 0.05);
+          coil.rotation.z = angle;
+          const radialDir = new THREE.Vector3(Math.cos(angle) * 1.15, Math.sin(angle) * 1.15, 0.25);
+          registerPart(coil, `FLUX COIL 0${i + 1}`, `Electromagnetic induction coil #${i + 1} regulating plasma flow.`, radialDir);
+        }
+      } else if (modelKey === "helmet") {
+        $("modelTitleHud").textContent = "MARK-XLII HELMET";
+
+        const dome = new THREE.Mesh(
+          new THREE.SphereGeometry(0.95, 24, 20, 0, Math.PI * 2, 0, Math.PI * 0.58),
+          createHoloMaterial(0x0284c7, 0.55)
+        );
+        dome.position.y = 0.2;
+        registerPart(dome, "CRANIAL DOME", "Gold-titanium alloy upper shell with neural HUD array.", new THREE.Vector3(0, 1.15, -0.3));
+
+        const faceplate = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.76, 0.62, 1.15, 18, 1, true, -Math.PI * 0.38, Math.PI * 0.76),
+          createHoloMaterial(0x00e5ff, 0.72)
+        );
+        faceplate.position.set(0, -0.05, 0.26);
+        registerPart(faceplate, "FACEPLATE ARMOR", "Articulated frontal armor plate with servo hinges.", new THREE.Vector3(0, 0.25, 1.35));
+
+        const visorL = new THREE.Mesh(
+          new THREE.BoxGeometry(0.36, 0.11, 0.08),
+          createHoloMaterial(0xe0f2fe, 0.92)
+        );
+        visorL.position.set(-0.28, 0.14, 0.96);
+        visorL.rotation.z = -0.12;
+        registerPart(visorL, "LEFT OPTICAL VISOR", "High-luminance AR targeting waveguide.", new THREE.Vector3(-0.7, 0.35, 1.55));
+
+        const visorR = new THREE.Mesh(
+          new THREE.BoxGeometry(0.36, 0.11, 0.08),
+          createHoloMaterial(0xe0f2fe, 0.92)
+        );
+        visorR.position.set(0.28, 0.14, 0.96);
+        visorR.rotation.z = 0.12;
+        registerPart(visorR, "RIGHT OPTICAL VISOR", "High-luminance AR targeting waveguide.", new THREE.Vector3(0.7, 0.35, 1.55));
+
+        const jaw = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.66, 0.52, 0.45, 18, 1, true, -Math.PI * 0.42, Math.PI * 0.84),
+          createHoloMaterial(0x38bdf8, 0.62)
+        );
+        jaw.position.set(0, -0.68, 0.18);
+        registerPart(jaw, "MANDIBLE GUARD", "Reinforced chin and acoustic respirator assembly.", new THREE.Vector3(0, -1.05, 0.85));
+
+        const core = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.45, 1),
+          createHoloMaterial(0x38bdf8, 0.42, true)
+        );
+        registerPart(core, "NEURAL SENSOR MATRIX", "Internal holographic telemetry processor.", new THREE.Vector3(0, 0, -0.8));
+      } else {
+        $("modelTitleHud").textContent = "ION THRUSTER ENGINE";
+
+        const shroud = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.95, 1.08, 1.4, 28, 1, true),
+          createHoloMaterial(0x0284c7, 0.48)
+        );
+        shroud.rotation.x = Math.PI * 0.5;
+        registerPart(shroud, "OUTER NACELLE", "Aerodynamic magnetic containment shroud.", new THREE.Vector3(0, 0.95, 0));
+
+        const rotor = new THREE.Mesh(
+          new THREE.TorusGeometry(0.62, 0.12, 14, 36),
+          createHoloMaterial(0x00e5ff, 0.78)
+        );
+        rotor.position.z = 0.42;
+        registerPart(rotor, "TURBINE STATOR", "High-RPM superconducting plasma compressor ring.", new THREE.Vector3(0, 0, 1.35));
+
+        const injector = new THREE.Mesh(
+          new THREE.ConeGeometry(0.36, 0.95, 20),
+          createHoloMaterial(0xe0f2fe, 0.85)
+        );
+        injector.rotation.x = Math.PI * 0.5;
+        registerPart(injector, "PLASMA INJECTOR", "Central deuterium-xenon ionization spike.", new THREE.Vector3(0, 0, 0.25));
+
+        const nozzle = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.78, 0.52, 0.55, 24, 1, true),
+          createHoloMaterial(0x38bdf8, 0.65)
+        );
+        nozzle.rotation.x = Math.PI * 0.5;
+        nozzle.position.z = -0.88;
+        registerPart(nozzle, "VECTOR NOZZLE", "Thrust-vectoring magnetic exhaust bell.", new THREE.Vector3(0, 0, -1.45));
+      }
+    }
+
+    buildHologramModel("reactor");
+
+    // =========================================================================
+    // 3. RESIZE & DUAL-HAND MEDIAPIPE VISION
+    // =========================================================================
+    function resizeAll() {
+      const w = window.innerWidth, h = window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      hudCanvas.width = w;
+      hudCanvas.height = h;
+    }
+    window.addEventListener("resize", resizeAll);
+    resizeAll();
+
+    function mapLandmarkToScreen(lm) {
+      const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
+      const cw = hudCanvas.width, ch = hudCanvas.height;
+      const vAspect = vw / vh, cAspect = cw / ch;
+      let rw, rh, ox, oy;
+      if (cAspect > vAspect) { rw = cw; rh = cw / vAspect; ox = 0; oy = (ch - rh) * 0.5; }
+      else { rh = ch; rw = ch * vAspect; ox = (cw - rw) * 0.5; oy = 0; }
+      const nx = state.mirror ? (1 - lm.x) : lm.x;
+      return { x: nx * rw + ox, y: lm.y * rh + oy };
+    }
+
+    function analyzeSingleHand(lm, handednessLabel) {
+      const pts = lm.map(mapLandmarkToScreen);
+      const wrist = lm[0], midMcp = lm[9];
+      const palmSize = Math.max(Math.hypot(wrist.x - midMcp.x, wrist.y - midMcp.y), 0.03);
+
+      const tips = [8, 12, 16, 20];
+      const pips = [6, 10, 14, 18];
+      let extended = 0;
+      for (let i = 0; i < 4; i++) {
+        if (Math.hypot(lm[tips[i]].x - wrist.x, lm[tips[i]].y - wrist.y) > Math.hypot(lm[pips[i]].x - wrist.x, lm[pips[i]].y - wrist.y) * 1.06) {
+          extended++;
+        }
+      }
+
+      const pinchDist = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y) / palmSize;
+      const isPinch = pinchDist < 0.34;
+      const isFist = extended === 0 && !isPinch;
+      const isPointing = extended === 1 && Math.hypot(lm[8].x - wrist.x, lm[8].y - wrist.y) > Math.hypot(lm[6].x - wrist.x, lm[6].y - wrist.y) * 1.08;
+      const openness = Math.round((extended / 4) * 100);
+
+      const palmScreen = pts[9];
+      const pinchScreen = { x: (pts[4].x + pts[8].x) * 0.5, y: (pts[4].y + pts[8].y) * 0.5 };
+      const distMeters = Math.min(2.2, Math.max(0.35, 0.14 / palmSize)).toFixed(2);
+      const tiltDeg = Math.round((Math.atan2(pts[9].y - pts[0].y, pts[9].x - pts[0].x) * 180) / Math.PI);
+
+      return {
+        handedness: handednessLabel,
+        pts,
+        palmX: palmScreen.x,
+        palmY: palmScreen.y,
+        pinchX: pinchScreen.x,
+        pinchY: pinchScreen.y,
+        openness,
+        isPinch,
+        isFist,
+        isPointing,
+        distMeters,
+        tiltDeg
+      };
+    }
+
+    function selectSubPartAtScreen(sx, sy) {
+      const ndc = new THREE.Vector2(
+        (sx / window.innerWidth) * 2 - 1,
+        -(sy / window.innerHeight) * 2 + 1
+      );
+      raycaster.setFromCamera(ndc, camera);
+      const meshes = subParts.map((p) => p.mesh);
+      const hits = raycaster.intersectObjects(meshes, false);
+      if (hits.length > 0 && hits[0].object.userData.partRef) {
+        const part = hits[0].object.userData.partRef;
+        state.selectedPart = part;
+        $("piTitle").textContent = part.name;
+        $("piDesc").textContent = part.desc;
+        $("partInspector").classList.remove("hidden");
+        return part;
+      }
+      return null;
+    }
+
+    function processDualHandGestures(now) {
+      const hands = state.hands;
+      if (!hands.length) {
+        state.baselinePalmSpan = null;
+        state.pinchHoldProgress = 0;
+        return;
+      }
+
+      // 1. Two-Handed Spatial Gestures (Pull Apart = Explode, Clap/Together = Assemble)
+      if (hands.length === 2) {
+        const h0 = hands[0], h1 = hands[1];
+        const spanPx = Math.hypot(h0.palmX - h1.palmX, h0.palmY - h1.palmY);
+        const normSpan = spanPx / Math.max(window.innerWidth, 1);
+
+        // Clap detection (both palms brought very close)
+        if (normSpan < 0.13 && state.explodeFactor > 0.25 && now - state.lastClapTime > 1200) {
+          state.lastClapTime = now;
+          state.targetExplode = 0;
+          state.shockwave = { x: (h0.palmX + h1.palmX) * 0.5, y: (h0.palmY + h1.palmY) * 0.5, r: 16, alpha: 1 };
+        } else if (h0.openness >= 75 && h1.openness >= 75) {
+          // Two open palms spread apart controls explosion smoothly
+          const mappedExplode = THREE.MathUtils.clamp((normSpan - 0.18) / 0.36, 0, 1);
+          state.targetExplode = mappedExplode;
+        }
+      }
+
+      // 2. Primary Hand Interactions (Pinch Menu / Inspect, Fist Move, Point Flick Spin)
+      const primary = hands[0];
+
+      // Pinch & Hold -> Spawn Radial Pie Menu or Inspect Part
+      if (primary.isPinch) {
+        if (state.pieMenu.open) {
+          updatePieMenuHover(primary.pinchX, primary.pinchY);
+        } else {
+          const hitPart = state.explodeFactor > 0.25 ? selectSubPartAtScreen(primary.pinchX, primary.pinchY) : null;
+          if (!hitPart) {
+            if (!state.pinchHoldStart) {
+              state.pinchHoldStart = now;
+              state.pinchHoldPos = { x: primary.pinchX, y: primary.pinchY };
+            }
+            const elapsed = now - state.pinchHoldStart;
+            state.pinchHoldProgress = Math.min(elapsed / 650, 1);
+            if (elapsed >= 650) {
+              state.pinchHoldStart = 0;
+              state.pinchHoldProgress = 0;
+              openPieMenu(primary.pinchX, primary.pinchY);
+            }
+          }
+        }
+      } else {
+        if (state.pieMenu.open && state.pieMenu.hoveredIndex >= 0) {
+          triggerPieMenuAction(PIE_ITEMS[state.pieMenu.hoveredIndex].id);
+        }
+        state.pinchHoldStart = 0;
+        state.pinchHoldProgress = 0;
+      }
+
+      // Closed Fist -> Grab and move hologram in 3D space
+      if (primary.isFist && !state.pieMenu.open) {
+        const nx = (primary.palmX / window.innerWidth - 0.5) * 3.4;
+        const ny = -(primary.palmY / window.innerHeight - 0.5) * 2.2;
+        state.targetHoloPos.set(nx, ny, 0);
+      }
+
+      // Pointing Index Finger -> Impart angular spin velocity
+      if (primary.isPointing && !state.pieMenu.open) {
+        const dx = (primary.pts[8].x - primary.palmX) / Math.max(window.innerWidth, 1);
+        state.velY = THREE.MathUtils.clamp(dx * 0.45, -0.09, 0.09);
+      }
+    }
+
+    // =========================================================================
+    // 4. RADIAL HOLOGRAPHIC PIE MENU
+    // =========================================================================
+    function openPieMenu(x, y) {
+      const margin = 125;
+      state.pieMenu.x = THREE.MathUtils.clamp(x, margin, window.innerWidth - margin);
+      state.pieMenu.y = THREE.MathUtils.clamp(y, margin, window.innerHeight - margin);
+      state.pieMenu.open = true;
+      state.pieMenu.hoveredIndex = -1;
+    }
+
+    function updatePieMenuHover(px, py) {
+      const dx = px - state.pieMenu.x;
+      const dy = py - state.pieMenu.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 28 || dist > 150) {
+        state.pieMenu.hoveredIndex = -1;
+        return;
+      }
+      let angle = Math.atan2(dy, dx);
+      if (angle < -Math.PI * 0.85) angle += Math.PI * 2;
+      state.pieMenu.hoveredIndex = PIE_ITEMS.findIndex((item) => angle >= item.angleStart && angle < item.angleEnd);
+    }
+
+    function triggerPieMenuAction(id) {
+      state.pieMenu.open = false;
+      state.pieMenu.hoveredIndex = -1;
+      if (id === "reactor" || id === "helmet" || id === "engine") {
+        buildHologramModel(id);
+      } else if (id === "toggle_explode") {
+        state.targetExplode = state.targetExplode > 0.5 ? 0 : 1;
+      }
+    }
+
+    // =========================================================================
+    // 5. 2D HOLOGRAPHIC RETICLES, LEADER LINES & PIE MENU RENDERER
+    // =========================================================================
+    const HAND_LINKS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+
+    function drawHandHologramReticle(hand, now) {
+      const t = now * 0.002;
+      const { palmX: cx, palmY: cy, pts } = hand;
+
+      // Optional Hand Skeleton
+      if (state.showSkeleton) {
+        hudCtx.save();
+        hudCtx.strokeStyle = "rgba(56, 189, 248, 0.42)";
+        hudCtx.lineWidth = 1.6;
+        hudCtx.beginPath();
+        for (const [a, b] of HAND_LINKS) {
+          hudCtx.moveTo(pts[a].x, pts[a].y);
+          hudCtx.lineTo(pts[b].x, pts[b].y);
+        }
+        hudCtx.stroke();
+
+        // Glowing Fingertip Nodes
+        for (const tipIdx of [4, 8, 12, 16, 20]) {
+          hudCtx.beginPath();
+          hudCtx.arc(pts[tipIdx].x, pts[tipIdx].y, 5, 0, Math.PI * 2);
+          hudCtx.fillStyle = "#e0f2fe";
+          hudCtx.fill();
+          hudCtx.beginPath();
+          hudCtx.arc(pts[tipIdx].x, pts[tipIdx].y, 10, 0, Math.PI * 2);
+          hudCtx.strokeStyle = "rgba(0, 229, 255, 0.65)";
+          hudCtx.stroke();
+        }
+        hudCtx.restore();
+      }
+
+      // Concentric Palm Energy Emitter Rings (as seen in the video)
+      hudCtx.save();
+      hudCtx.translate(cx, cy);
+
+      // Outer dashed rotating ring
+      hudCtx.save();
+      hudCtx.rotate(t);
+      hudCtx.setLineDash([14, 8]);
+      hudCtx.strokeStyle = hand.isPinch ? "#fb923c" : "#00e5ff";
+      hudCtx.lineWidth = 2.4;
+      hudCtx.beginPath();
+      hudCtx.arc(0, 0, 44, 0, Math.PI * 2);
+      hudCtx.stroke();
+      hudCtx.restore();
+
+      // Inner counter-rotating ring
+      hudCtx.save();
+      hudCtx.rotate(-t * 1.6);
+      hudCtx.setLineDash([8, 6]);
+      hudCtx.strokeStyle = "rgba(125, 211, 252, 0.85)";
+      hudCtx.lineWidth = 1.8;
+      hudCtx.beginPath();
+      hudCtx.arc(0, 0, 30, 0, Math.PI * 2);
+      hudCtx.stroke();
+      hudCtx.restore();
+
+      // Bright core glow
+      const grad = hudCtx.createRadialGradient(0, 0, 2, 0, 0, 26);
+      grad.addColorStop(0, "rgba(224, 242, 254, 0.95)");
+      grad.addColorStop(0.45, "rgba(0, 229, 255, 0.45)");
+      grad.addColorStop(1, "rgba(0, 229, 255, 0)");
+      hudCtx.fillStyle = grad;
+      hudCtx.beginPath();
+      hudCtx.arc(0, 0, 26, 0, Math.PI * 2);
+      hudCtx.fill();
+      hudCtx.restore();
+
+      // Floating Hand Telemetry Box with Leader Line
+      const isLeftSide = cx < hudCanvas.width * 0.5;
+      const boxW = 128, boxH = 48;
+      const bx = isLeftSide ? Math.max(12, cx - 180) : Math.min(hudCanvas.width - boxW - 12, cx + 56);
+      const by = Math.max(70, Math.min(hudCanvas.height - 130, cy - 64));
+
+      hudCtx.save();
+      hudCtx.strokeStyle = "rgba(56, 189, 248, 0.75)";
+      hudCtx.lineWidth = 1.4;
+      hudCtx.beginPath();
+      hudCtx.moveTo(cx, cy);
+      hudCtx.lineTo(isLeftSide ? bx + boxW : bx, by + 16);
+      hudCtx.stroke();
+
+      hudCtx.fillStyle = "rgba(5, 18, 42, 0.78)";
+      hudCtx.fillRect(bx, by, boxW, boxH);
+      hudCtx.strokeRect(bx, by, boxW, boxH);
+
+      hudCtx.fillStyle = "#ffffff";
+      hudCtx.font = "bold 10px monospace";
+      hudCtx.fillText(`${hand.handedness.toUpperCase()} HAND`, bx + 7, by + 14);
+      hudCtx.fillStyle = "#7dd3fc";
+      hudCtx.font = "9px monospace";
+      const poseLbl = hand.isPinch ? "PINCH LOCK" : hand.isFist ? "FIST GRAB" : `OPEN ${hand.openness}%`;
+      hudCtx.fillText(`${poseLbl} • TILT ${hand.tiltDeg}°`, bx + 7, by + 28);
+      hudCtx.fillText(`DIST ${hand.distMeters} m`, bx + 7, by + 41);
+      hudCtx.restore();
+    }
+
+    function drawPartCalloutLabels() {
+      if (!state.showLabels || state.explodeFactor < 0.15) return;
+      hudCtx.save();
+      const proj = new THREE.Vector3();
+      for (let i = 0; i < subParts.length; i++) {
+        const part = subParts[i];
+        part.mesh.getWorldPosition(proj);
+        proj.project(camera);
+        if (proj.z > 1) continue;
+
+        const sx = (proj.x * 0.5 + 0.5) * hudCanvas.width;
+        const sy = (-proj.y * 0.5 + 0.5) * hudCanvas.height;
+        const offsetX = sx >= hudCanvas.width * 0.5 ? 46 : -136;
+        const lx = sx + offsetX;
+        const ly = sy - 18;
+
+        const isSel = state.selectedPart === part;
+        hudCtx.strokeStyle = isSel ? "#fb923c" : "rgba(56, 189, 248, 0.72)";
+        hudCtx.lineWidth = 1.2;
+        hudCtx.beginPath();
+        hudCtx.moveTo(sx, sy);
+        hudCtx.lineTo(sx + (offsetX > 0 ? 38 : -10), ly + 8);
+        hudCtx.lineTo(lx + (offsetX > 0 ? 0 : 90), ly + 8);
+        hudCtx.stroke();
+
+        hudCtx.fillStyle = isSel ? "rgba(67, 20, 7, 0.85)" : "rgba(4, 15, 34, 0.78)";
+        hudCtx.fillRect(lx, ly, 92, 18);
+        hudCtx.strokeRect(lx, ly, 92, 18);
+
+        hudCtx.fillStyle = isSel ? "#fdba74" : "#e0f2fe";
+        hudCtx.font = "bold 8.5px monospace";
+        hudCtx.fillText(part.name.slice(0, 14), lx + 5, ly + 12);
+      }
+      hudCtx.restore();
+    }
+
+    function drawRadialPieMenu() {
+      if (!state.pieMenu.open) return;
+      const { x, y, hoveredIndex } = state.pieMenu;
+      hudCtx.save();
+      hudCtx.translate(x, y);
+
+      PIE_ITEMS.forEach((item, idx) => {
+        const isHover = idx === hoveredIndex;
+        hudCtx.beginPath();
+        hudCtx.arc(0, 0, isHover ? 124 : 114, item.angleStart + 0.03, item.angleEnd - 0.03);
+        hudCtx.arc(0, 0, 42, item.angleEnd - 0.03, item.angleStart + 0.03, true);
+        hudCtx.closePath();
+
+        hudCtx.fillStyle = isHover ? "rgba(0, 229, 255, 0.38)" : "rgba(6, 22, 48, 0.82)";
+        hudCtx.fill();
+        hudCtx.strokeStyle = isHover ? "#ffffff" : "#38bdf8";
+        hudCtx.lineWidth = isHover ? 2.2 : 1.4;
+        hudCtx.stroke();
+
+        const midAngle = (item.angleStart + item.angleEnd) * 0.5;
+        const tx = Math.cos(midAngle) * 78;
+        const ty = Math.sin(midAngle) * 78;
+        hudCtx.fillStyle = "#ffffff";
+        hudCtx.font = "bold 9px monospace";
+        hudCtx.textAlign = "center";
+        hudCtx.textBaseline = "middle";
+        hudCtx.fillText(item.label, tx, ty);
+      });
+
+      hudCtx.beginPath();
+      hudCtx.arc(0, 0, 32, 0, Math.PI * 2);
+      hudCtx.fillStyle = "rgba(2, 10, 26, 0.9)";
+      hudCtx.fill();
+      hudCtx.strokeStyle = "#00e5ff";
+      hudCtx.stroke();
+      hudCtx.fillStyle = "#00e5ff";
+      hudCtx.font = "bold 8px monospace";
+      hudCtx.textAlign = "center";
+      hudCtx.fillText("SELECT", 0, 0);
+      hudCtx.restore();
+    }
+
+    // =========================================================================
+    // 6. MAIN REAL-TIME RENDER & TRACKING LOOP
+    // =========================================================================
+    function animate(now) {
+      requestAnimationFrame(animate);
+
+      // 1. Run Dual-Hand MediaPipe Detection
+      if (state.cameraActive && state.handLandmarker && video.readyState >= 2 && video.currentTime !== state.lastVideoTime) {
+        state.lastVideoTime = video.currentTime;
+        const res = state.handLandmarker.detectForVideo(video, now);
+        const lms = res?.landmarks || [];
+        const handed = res?.handednesses || [];
+        state.hands = lms.map((lm, idx) => {
+          const rawSide = handed[idx]?.[0]?.categoryName || (idx === 0 ? "Right" : "Left");
+          const displaySide = state.mirror ? (rawSide === "Left" ? "Right" : "Left") : rawSide;
+          return analyzeSingleHand(lm, displaySide);
+        });
+        $("trackingStatusHud").textContent = state.hands.length
+          ? `HANDS LOCKED: ${state.hands.length} • ${state.explodeFactor > 0.5 ? "EXPLODED" : "ASSEMBLED"}`
+          : "TRACKING: SEARCHING FOR HANDS";
+        processDualHandGestures(now);
+      }
+
+      // 2. Smooth 3D Hologram Kinematics & Explosion Interpolation
+      state.holoPos.lerp(state.targetHoloPos, 0.14);
+      holoRoot.position.copy(state.holoPos);
+
+      state.holoScale += (state.targetHoloScale - state.holoScale) * 0.15;
+      holoRoot.scale.setScalar(state.holoScale);
+
+      state.rotY += state.velY;
+      state.rotX += state.velX;
+      state.velY *= 0.985;
+      state.velX *= 0.95;
+      if (Math.abs(state.velY) < 0.004) state.velY = 0.004 * Math.sign(state.velY || 1);
+      holoRoot.rotation.set(state.rotX, state.rotY, 0);
+
+      state.explodeFactor += (state.targetExplode - state.explodeFactor) * 0.12;
+      for (const part of subParts) {
+        const isSelected = state.selectedPart === part;
+        const extraPull = isSelected ? 1.35 : 1.0;
+        part.mesh.position.copy(part.basePos).addScaledVector(part.explodeVec, state.explodeFactor * extraPull);
+
+        if (isSelected) {
+          part.mesh.material.color.setHex(0xfb923c);
+          part.mesh.material.emissive.setHex(0xea580c);
+        } else {
+          part.mesh.material.color.setHex(part.origColor);
+          part.mesh.material.emissive.setHex(part.origEmissive);
+        }
+      }
+
+      $("modelStateHud").textContent = `STATE: ${state.explodeFactor > 0.35 ? "EXPLODED" : "ASSEMBLED"} (${Math.round(state.explodeFactor * 100)}%) | SCALE ${state.holoScale.toFixed(2)}x`;
+
+      renderer.render(scene, camera);
+
+      // 3. Render 2D Holographic Reticles, Leader Callouts & Pie Menu
+      hudCtx.clearRect(0, 0, hudCanvas.width, hudCanvas.height);
+      for (const h of state.hands) drawHandHologramReticle(h, now);
+      drawPartCalloutLabels();
+      drawRadialPieMenu();
+
+      // Pinch-hold charge arc
+      if (state.pinchHoldProgress > 0) {
+        hudCtx.save();
+        hudCtx.beginPath();
+        hudCtx.arc(state.pinchHoldPos.x, state.pinchHoldPos.y, 26, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * state.pinchHoldProgress);
+        hudCtx.strokeStyle = "#fb923c";
+        hudCtx.lineWidth = 3.5;
+        hudCtx.stroke();
+        hudCtx.restore();
+      }
+
+      // Clap assembly shockwave ring
+      if (state.shockwave) {
+        hudCtx.save();
+        hudCtx.beginPath();
+        hudCtx.arc(state.shockwave.x, state.shockwave.y, state.shockwave.r, 0, Math.PI * 2);
+        hudCtx.strokeStyle = `rgba(0, 229, 255, ${state.shockwave.alpha})`;
+        hudCtx.lineWidth = 3;
+        hudCtx.stroke();
+        hudCtx.restore();
+        state.shockwave.r += 14;
+        state.shockwave.alpha *= 0.9;
+        if (state.shockwave.alpha < 0.04) state.shockwave = null;
+      }
+    }
+
+    // =========================================================================
+    // 7. UI CONTROLS, POINTER/TOUCH FALLBACK & CAMERA STARTUP
+    // =========================================================================
+    $("mirrorBtn").addEventListener("click", () => {
+      state.mirror = !state.mirror;
+      video.classList.toggle("mirrored", state.mirror);
+      $("mirrorBtn").textContent = `MIRROR ${state.mirror ? "ON" : "OFF"}`;
+      $("mirrorBtn").classList.toggle("active", state.mirror);
+    });
+
+    $("depthBtn").addEventListener("click", () => {
+      state.depthBoost = !state.depthBoost;
+      video.classList.toggle("depth-boost", state.depthBoost);
+      $("depthBtn").textContent = `DEPTH BOOST ${state.depthBoost ? "ON" : "OFF"}`;
+      $("depthBtn").classList.toggle("active", state.depthBoost);
+    });
+
+    $("bwBtn").addEventListener("click", () => {
+      state.bw = !state.bw;
+      video.classList.toggle("bw-mode", state.bw);
+      $("bwBtn").textContent = `B&W ${state.bw ? "ON" : "OFF"}`;
+      $("bwBtn").classList.toggle("active", state.bw);
+    });
+
+    $("dimSlider").addEventListener("input", (e) => {
+      state.dimPercent = parseInt(e.target.value, 10);
+      $("dimVal").textContent = `${state.dimPercent}%`;
+      $("dimOverlay").style.opacity = String(state.dimPercent / 100);
+    });
+
+    $("spawnMenuBtn").addEventListener("click", () => {
+      if (state.pieMenu.open) state.pieMenu.open = false;
+      else openPieMenu(window.innerWidth * 0.5, window.innerHeight * 0.5);
+    });
+
+    $("explodeToggleBtn").addEventListener("click", () => {
+      state.targetExplode = state.targetExplode > 0.5 ? 0 : 1;
+    });
+
+    $("labelsToggleBtn").addEventListener("click", () => {
+      state.showLabels = !state.showLabels;
+      $("labelsToggleBtn").textContent = `◈ LABELS: ${state.showLabels ? "ON" : "OFF"}`;
+    });
+
+    $("debugToggleBtn").addEventListener("click", () => {
+      state.showSkeleton = !state.showSkeleton;
+      $("debugToggleBtn").textContent = `☍ SKELETON: ${state.showSkeleton ? "ON" : "OFF"}`;
+    });
+
+    $("resetHoloBtn").addEventListener("click", () => {
+      state.targetHoloPos.set(0, 0.1, 0);
+      state.targetHoloScale = 1.0;
+      state.targetExplode = 0;
+      state.rotX = 0.18;
+      state.velY = 0.008;
+      state.selectedPart = null;
+      $("partInspector").classList.add("hidden");
+    });
+
+    $("closePiBtn").addEventListener("click", () => {
+      state.selectedPart = null;
+      $("partInspector").classList.add("hidden");
+    });
+
+    // Mouse / Touch Interaction on Hologram & Radial Pie Menu
+    holoCanvas.addEventListener("pointerdown", (e) => {
+      const now = performance.now();
+      if (state.pieMenu.open) {
+        updatePieMenuHover(e.clientX, e.clientY);
+        if (state.pieMenu.hoveredIndex >= 0) triggerPieMenuAction(PIE_ITEMS[state.pieMenu.hoveredIndex].id);
+        else state.pieMenu.open = false;
+        return;
+      }
+
+      if (now - state.lastTapTime < 300) {
+        openPieMenu(e.clientX, e.clientY);
+        state.lastTapTime = 0;
+        return;
+      }
+      state.lastTapTime = now;
+
+      if (state.explodeFactor > 0.2) {
+        selectSubPartAtScreen(e.clientX, e.clientY);
+      }
+
+      state.pointerDown = true;
+      state.pointerButton = e.button;
+      state.lastPointer = { x: e.clientX, y: e.clientY };
+    });
+
+    holoCanvas.addEventListener("pointermove", (e) => {
+      if (state.pieMenu.open) {
+        updatePieMenuHover(e.clientX, e.clientY);
+        return;
+      }
+      if (!state.pointerDown) return;
+      const dx = e.clientX - state.lastPointer.x;
+      const dy = e.clientY - state.lastPointer.y;
+      state.lastPointer = { x: e.clientX, y: e.clientY };
+
+      if (e.shiftKey || state.pointerButton === 2) {
+        state.targetHoloPos.x += dx * 0.006;
+        state.targetHoloPos.y -= dy * 0.006;
+      } else {
+        state.velY = dx * 0.008;
+        state.rotX = THREE.MathUtils.clamp(state.rotX + dy * 0.007, -1.2, 1.2);
+      }
+    });
+
+    window.addEventListener("pointerup", () => { state.pointerDown = false; });
+    holoCanvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      state.targetHoloScale = THREE.MathUtils.clamp(state.targetHoloScale + (e.deltaY < 0 ? 0.1 : -0.1), 0.45, 2.2);
+    }, { passive: false });
+
+    // Keyboard Shortcuts (matching video caption bar)
+    window.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      if (k === "m") $("mirrorBtn").click();
+      else if (k === "b") $("bwBtn").click();
+      else if (k === "e") state.targetExplode = 1;
+      else if (k === "a") state.targetExplode = 0;
+      else if (k === "l") $("labelsToggleBtn").click();
+      else if (k === "d") $("debugToggleBtn").click();
+      else if (e.code === "Space") { e.preventDefault(); $("spawnMenuBtn").click(); }
+    });
+
+    async function startHoloExplorerWithCamera() {
+      const btn = $("enableCamStartBtn");
+      btn.disabled = true;
+      btn.textContent = "LOADING DUAL-HAND VISION AI...";
+      try {
+        const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm");
+        const modelUrl = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+        state.handLandmarker = await HandLandmarker.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: modelUrl, delegate: "GPU" },
+          runningMode: "VIDEO",
+          numHands: 2,
+          minHandDetectionConfidence: 0.5,
+          minHandPresenceConfidence: 0.5,
+          minTrackingConfidence: 0.5
+        });
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        video.srcObject = stream;
+        await new Promise((res) => { video.onloadedmetadata = () => { video.play(); res(); }; });
+        state.cameraActive = true;
+        $("startupModal").classList.add("hidden");
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = "RETRY CAMERA OR USE TOUCH MODE";
+        $("trackingStatusHud").textContent = `CAMERA FALLBACK: ${err.message}`;
+      }
+    }
+
+    $("enableCamStartBtn").addEventListener("click", startHoloExplorerWithCamera);
+    $("mouseFallbackStartBtn").addEventListener("click", () => {
+      $("startupModal").classList.add("hidden");
+      $("camSelectBtn").textContent = "TOUCH / MOUSE";
+      $("trackingStatusHud").textContent = "MODE: MOUSE / TOUCH AR";
+    });
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
