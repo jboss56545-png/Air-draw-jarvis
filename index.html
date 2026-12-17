@@ -1731,7 +1731,6 @@
 
     $("acceptShapeBtn").addEventListener("click", () => {
       if (!pendingShapeCandidate) return;
-      // Undo the raw freehand stroke and draw the clean geometric shape
       if (app.undoStack.length) {
         restoreOffscreenSnapshot(app.undoStack.pop());
         syncHistoryButtons();
@@ -1958,7 +1957,6 @@
     }
 
     function evaluateObservableFacePattern(lm, blendshapeCats) {
-      // Approximate head orientation from nose tip (1), eye corners (33, 263), forehead (10), chin (152)
       const nose = lm[1], leftEye = lm[33], rightEye = lm[263], topHead = lm[10], chin = lm[152];
       const eyeMidX = (leftEye.x + rightEye.x) * 0.5;
       const eyeMidY = (leftEye.y + rightEye.y) * 0.5;
@@ -1970,7 +1968,6 @@
       const roll = Math.round((Math.atan2(rightEye.y - leftEye.y, rightEye.x - leftEye.x) * 180) / Math.PI);
       faceVision.headPose = { yaw, pitch, roll };
 
-      // Observable facial movement patterns (strictly non-emotional labels)
       const map = new Map();
       if (Array.isArray(blendshapeCats)) {
         for (const c of blendshapeCats) map.set(c.categoryName, c.score);
@@ -1982,8 +1979,6 @@
         ((map.get("browOuterUpLeft") || 0) + (map.get("browOuterUpRight") || 0)) * 0.5
       );
       const jawOpenScore = map.get("jawOpen") || 0;
-
-      // Geometric fallback if blendshapes absent
       const mouthOpenGeom = Math.hypot(lm[13].x - lm[14].x, lm[13].y - lm[14].y) / faceH;
 
       if (jawOpenScore > 0.42 || mouthOpenGeom > 0.09) {
@@ -2006,7 +2001,6 @@
 
     function processFaceVisionFrame(now) {
       if (!faceVision.enabled || !faceVision.faceLandmarker || !app.cameraActive || video.readyState < 2) return;
-      // Throttle Face Vision (e.g., 45ms–80ms) so Air Drawing remains 100% responsive
       const minGap = app.qualityTier === "ECO" ? 95 : 50;
       if (now - faceVision.lastInferTime < minGap) return;
       faceVision.lastInferTime = now;
@@ -2025,7 +2019,6 @@
         faceVision.patternLabel = "No face visible in frame";
       }
 
-      // Update Face Vision UI if open
       if (app.activeWorkspace === "face") {
         $("fvStatusVal").textContent = faceVision.faceVisible ? "Face Visible (Local)" : "No Face Visible";
         $("fvHeadPoseVal").textContent = `Yaw ${faceVision.headPose.yaw}° | Pitch ${faceVision.headPose.pitch}°`;
@@ -2105,7 +2098,6 @@
         $("fvToggleBtn").textContent = "Disable Face Vision";
         $("fvCamBadge").textContent = "FACE VISION: LOCAL ACTIVE";
         showToast("Face Vision Active (100% On-Device)");
-        // Ensure character stage is ready for reactions
         if (!$("aiPanel").classList.contains("hidden")) await ensureCharacterStage();
       } catch (err) {
         showToast(`Face Vision unavailable: ${err.message}`);
@@ -2138,7 +2130,6 @@
     function renderOverlay() {
       overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
 
-      // Non-destructive AI Sketch Assistant ghost guide overlay
       if (aiGhostGuide) {
         overlayCtx.save();
         overlayCtx.strokeStyle = "rgba(0, 229, 255, 0.55)";
@@ -2150,7 +2141,6 @@
         overlayCtx.restore();
       }
 
-      // Optional Face Vision landmark mesh on main HUD
       if (faceVision.enabled && faceVision.faceVisible && faceVision.landmarks && faceVision.showMesh) {
         drawFaceLandmarksOnCtx(overlayCtx, faceVision.landmarks, overlayCanvas.width, overlayCanvas.height, true);
       }
@@ -2271,7 +2261,6 @@
           }
         }
 
-        // Optional local Face Vision frame processing
         processFaceVisionFrame(now);
       }
       if (app.hasHand && app.hasCursorPos) {
@@ -2441,7 +2430,6 @@
           const t = now * 0.001;
           let st = charEngine.state;
 
-          // Expression-reactive override when Face Vision is active & not mid-speech/thinking
           let targetYaw = 0, targetPitch = 0;
           if (faceVision.enabled && faceVision.syncCharacter && faceVision.faceVisible && st !== "thinking" && st !== "speaking") {
             targetYaw = THREE.MathUtils.clamp((faceVision.headPose.yaw * Math.PI) / 180, -0.45, 0.45);
@@ -2449,7 +2437,6 @@
             if (faceVision.pattern === "smile_like") st = "happy";
             else if (faceVision.pattern === "raised_eyebrow" || faceVision.pattern === "mouth_open") st = "curious";
           } else if (app.isDrawing && app.hasCursorPos) {
-            // Look toward active drawing stroke
             targetYaw = ((app.renderX / Math.max(window.innerWidth, 1)) - 0.5) * 0.7;
             targetPitch = ((app.renderY / Math.max(window.innerHeight, 1)) - 0.5) * 0.45;
           }
@@ -2747,7 +2734,7 @@
       keyLight: null,
       ambientLight: null,
       currentRoot: null,
-      sourceType: "none", // "ai_generated" | "procedural_fallback" | "imported_glb"
+      sourceType: "none",
       providerName: "",
       remoteModelUrl: "",
       lastTaskId: "",
@@ -2834,7 +2821,6 @@
       initStudio3DViewport();
       clearCurrent3DModel();
 
-      // Normalize scale and center onto ground plane
       const box = new THREE.Box3().setFromObject(object3d);
       const size = box.getSize(new THREE.Vector3());
       const maxDim = Math.max(size.x, size.y, size.z, 0.001);
@@ -2851,7 +2837,6 @@
       studio3d.currentRoot = wrapper;
       studio3d.sourceType = sourceType;
 
-      // Count vertices & triangles
       let verts = 0, tris = 0;
       wrapper.traverse((node) => {
         if (node.isMesh && node.geometry) {
@@ -2898,7 +2883,6 @@
       });
     }
 
-    // Clearly labelled local procedural 3D preview fallback (when no external 3D API key is configured)
     function buildProceduralFallback3D() {
       const promptText = ($("s3dPromptInput").value || app.lastAiResult?.object || "sculpture").toLowerCase();
       const group = new THREE.Group();
@@ -2950,7 +2934,6 @@
         const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.26, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04 }), primaryMat);
         group.add(mesh);
       } else {
-        // Futuristic sculptural pedestal + torus knot core
         const base = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.78, 0.18, 28), accentMat);
         base.position.y = -0.65;
         const core = new THREE.Mesh(new THREE.TorusKnotGeometry(0.45, 0.14, 96, 16), primaryMat);
@@ -3018,7 +3001,6 @@
 
     async function loadRemoteGlbIntoViewport(glbUrl, providerLabel) {
       $("s3dStatusMessage").textContent = "Downloading & loading GLB mesh into Three.js...";
-      // Load via server proxy to avoid cloud storage CORS blocks while validating URL strictly
       const proxyRes = await fetch("/api/generate-3d", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -3076,7 +3058,6 @@
         });
         const data = await res.json();
 
-        // Provider unconfigured -> clear setup guidance + non-deceptive fallback
         if (data && data.configured === false) {
           $("s3dJobStatus").textContent = "PROVIDER NOT CONFIGURED";
           $("s3dProgressBar").style.width = "0%";
@@ -3151,7 +3132,6 @@
       }
     }
 
-    // Studio 3D Controls Wiring
     $("syncSketchTo3dBtn").addEventListener("click", importCurrentSketchTo3DStudio);
     $("sendTo3dFromAiBtn").addEventListener("click", () => {
       switchWorkspace("3d");
@@ -3392,7 +3372,6 @@
       } else if (cmd.includes("ask ai") || cmd.includes("analyze")) {
         analyzeDrawingWithAI();
       } else if (cmd.includes("clear")) {
-        // Destructive action requires explicit confirmation modal
         $("clearModal").classList.remove("hidden");
         showToast("Confirm canvas clear in dialog");
       } else {
@@ -3447,7 +3426,6 @@
       btn.addEventListener("click", () => switchWorkspace("draw"));
     });
 
-    // IndexedDB (Preserves AsviroAirSketchDB "creations" store & upgrades cleanly to v2)
     let dbPromise = null;
     function openGalleryDB() {
       if (dbPromise) return dbPromise;
@@ -3666,7 +3644,6 @@
       $("customColorInput").value = prefs.color; $("customColorDot").style.background = prefs.color;
       document.querySelectorAll(".swatch").forEach((sw) => sw.classList.toggle("active", sw.dataset.color.toLowerCase() === prefs.color.toLowerCase()));
 
-      // Brush studio controls
       $("activeBrushLbl").textContent = (prefs.brushType || "neon").toUpperCase();
       document.querySelectorAll("[data-brush-type]").forEach((b) => b.classList.toggle("active", b.dataset.brushType === prefs.brushType));
       $("opacitySlider").value = prefs.brushOpacity ?? 100;
