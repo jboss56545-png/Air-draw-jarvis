@@ -28,6 +28,34 @@ function parseAiJson(raw) {
   }
 }
 
+async function callGeminiModel({ apiKey, modelName, prompt, mimeType, imageBase64, signal }) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
+  return fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey
+    },
+    signal,
+    body: JSON.stringify({
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { text: prompt },
+            { inlineData: { mimeType, data: imageBase64 } }
+          ]
+        }
+      ],
+      generationConfig: {
+        temperature: 0.35,
+        maxOutputTokens: 650,
+        responseMimeType: "application/json"
+      }
+    })
+  });
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
@@ -59,9 +87,7 @@ export default async function handler(req, res) {
       return res.status(400).json({ success: false, error: "Invalid or oversized drawing image (max ~3MB)." });
     }
 
-    const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-
+    const primaryModel = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
     const is3dMode = mode === "sketch_to_3d";
 
     const prompt = [
@@ -91,37 +117,35 @@ export default async function handler(req, res) {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 20_000);
 
-    const gRes = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey
-      },
-      signal: controller.signal,
-      body: JSON.stringify({
-        contents: [
-          {
-            role: "user",
-            parts: [
-              { text: prompt },
-              { inlineData: { mimeType, data: imageBase64 } }
-            ]
-          }
-        ],
-        generationConfig: {
-          temperature: 0.35,
-          maxOutputTokens: 650,
-          responseMimeType: "application/json"
-        }
-      })
+    let gRes = await callGeminiModel({
+      apiKey,
+      modelName: primaryModel,
+      prompt,
+      mimeType,
+      imageBase64,
+      signal: controller.signal
     });
+
+    // Fallback to gemini-2.5-flash if configured model is unavailable for this API key
+    if ((gRes.status === 404 || gRes.status === 400) && primaryModel !== "gemini-2.5-flash") {
+      gRes = await callGeminiModel({
+        apiKey,
+        modelName: "gemini-2.5-flash",
+        prompt,
+        mimeType,
+        imageBase64,
+        signal: controller.signal
+      });
+    }
     clearTimeout(timeoutId);
 
     if (!gRes.ok) {
       if (gRes.status === 429) {
         return res.status(429).json({ success: false, error: "Gemini API rate limit reached. Try again shortly." });
       }
-      return res.status(502).json({ success: false, error: `Gemini API error (${gRes.status}). Check your API key or model.` });
+      const errBody = await gRes.json().catch(() => ({}));
+      const detail = errBody?.error?.message ? `: ${errBody.error.message}` : "";
+      return res.status(502).json({ success: false, error: `Gemini API error (${gRes.status})${detail}` });
     }
 
     const payload = await gRes.json();
