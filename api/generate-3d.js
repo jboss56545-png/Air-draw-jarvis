@@ -15,7 +15,6 @@ function allowRequest(ip) {
   return true;
 }
 
-// Strict HTTPS allowlist for external 3D model URLs (prevents SSRF)
 const ALLOWED_MODEL_HOSTS = [
   "assets.meshy.ai",
   "api.meshy.ai",
@@ -50,9 +49,6 @@ function resolveActiveProvider(preferred) {
   return null;
 }
 
-// ---------------------------------------------------------------------------
-// MESHY API v2 ADAPTER
-// ---------------------------------------------------------------------------
 async function createMeshyTask({ mode, prompt, imageBase64, shouldTexture }) {
   const apiKey = process.env.MESHY_API_KEY;
   const aiModel = process.env.MESHY_AI_MODEL || "latest";
@@ -130,9 +126,6 @@ async function getMeshyTaskStatus(taskId) {
   };
 }
 
-// ---------------------------------------------------------------------------
-// TRIPO3D API v3 ADAPTER
-// ---------------------------------------------------------------------------
 async function createTripoTask({ mode, prompt, imageBase64, shouldTexture }) {
   const apiKey = process.env.TRIPO_API_KEY;
   const isTextMode = mode === "text_to_3d" || !imageBase64;
@@ -200,9 +193,6 @@ async function getTripoTaskStatus(taskId) {
   };
 }
 
-// ---------------------------------------------------------------------------
-// MAIN SERVERLESS HANDLER
-// ---------------------------------------------------------------------------
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
