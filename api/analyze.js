@@ -126,7 +126,6 @@ export default async function handler(req, res) {
       signal: controller.signal
     });
 
-    // Fallback to gemini-2.5-flash if configured model is unavailable for this API key
     if ((gRes.status === 404 || gRes.status === 400) && primaryModel !== "gemini-2.5-flash") {
       gRes = await callGeminiModel({
         apiKey,
