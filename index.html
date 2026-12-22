@@ -177,7 +177,7 @@
     }
     .shape-prompt-pill.hidden { display: none; }
 
-    /* Left Collapsible Studio Drawer (Brushes, Shapes, Canvas, Layers) */
+    /* Left Collapsible Studio Drawer (Brushes, Smart Shapes, Canvas, Layers) */
     .left-studio-drawer {
       position: fixed; top: 88px; left: 12px; z-index: 26;
       width: 268px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 168px);
@@ -1028,18 +1028,50 @@
         <div class="fm-item"><strong>📡 Futuristic Sonar</strong>Real-time optical point-cloud &amp; acoustic pulse wave.</div>
         <div class="fm-item"><strong>🧊 Sketch-to-3D &amp; Face</strong>Gemini + 3D viewport + private on-device Face Vision.</div>
       </div>
-      <button class="start-cta" id="startCamBtn">Enable Camera &amp; Start Studio</button>
-      <button class="secondary-cta" id="touchOnlyBtn">Continue with Touch / Mouse Only</button>
+      <button type="button" class="start-cta" id="startCamBtn">Enable Camera &amp; Start Studio</button>
+      <button type="button" class="secondary-cta" id="touchOnlyBtn">Continue with Touch / Mouse Only</button>
       <div class="error-banner" id="startupError"></div>
     </div>
   </div>
 
   <script type="module">
-    import { FilesetResolver, HandLandmarker, FaceLandmarker, ImageSegmenter } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/vision_bundle.mjs";
-    import * as THREE from "three";
-    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-    import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+    // =========================================================================
+    // 0. NON-BLOCKING DYNAMIC MODULE LOADERS (THREE.JS & MEDIAPIPE TASKS)
+    // =========================================================================
+    let THREE = null;
+    let OrbitControls = null;
+    let GLTFLoader = null;
+    let GLTFExporter = null;
+    let VisionTasks = null;
+
+    async function ensureThreeModules() {
+      if (THREE) return true;
+      try {
+        THREE = await import("https://cdn.jsdelivr.net/npm/three@0.174.0/build/three.module.js");
+        const [orbitMod, loaderMod, exporterMod] = await Promise.all([
+          import("https://cdn.jsdelivr.net/npm/three@0.174.0/examples/jsm/controls/OrbitControls.js"),
+          import("https://cdn.jsdelivr.net/npm/three@0.174.0/examples/jsm/loaders/GLTFLoader.js"),
+          import("https://cdn.jsdelivr.net/npm/three@0.174.0/examples/jsm/exporters/GLTFExporter.js")
+        ]);
+        OrbitControls = orbitMod.OrbitControls;
+        GLTFLoader = loaderMod.GLTFLoader;
+        GLTFExporter = exporterMod.GLTFExporter;
+        return true;
+      } catch (err) {
+        console.warn("Three.js CDN load failed, using 2D fallback:", err);
+        return false;
+      }
+    }
+
+    async function ensureVisionTasksModule() {
+      if (VisionTasks) return VisionTasks;
+      try {
+        VisionTasks = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/vision_bundle.mjs");
+      } catch {
+        VisionTasks = await import("https://unpkg.com/@mediapipe/tasks-vision/vision_bundle.mjs");
+      }
+      return VisionTasks;
+    }
 
     // =========================================================================
     // 1. PREFERENCES & ONE-EURO SMOOTHING FILTER
@@ -1134,6 +1166,62 @@
     const viewTransform = { scale: 1, panX: 0, panY: 0, isPanning: false, panStartX: 0, panStartY: 0 };
     let pendingShapeCandidate = null;
     let aiGhostGuide = null;
+
+    // AR States initialized BEFORE resizeCanvases()
+    let activeQuadDrag = null;
+    let gestureQuadGrab = null;
+    let lastGestureSonarPulse = 0;
+
+    const arWindowState = {
+      visible: true,
+      theme: "cyber_horizon",
+      scale: 1.0,
+      corners: []
+    };
+
+    const arPortalState = {
+      realm: "neon_corridor",
+      scale: 1.0,
+      immersed: false,
+      useSegmentation: true,
+      segmenter: null,
+      segLoading: false,
+      segReady: false,
+      lastSegTime: -1,
+      corners: []
+    };
+
+    const sonarState = {
+      intensity: 0.78,
+      densityStep: 2,
+      palette: "cyan",
+      autoSweep: true,
+      pulses: []
+    };
+
+    function initDefaultQuadsIfNeeded() {
+      const w = window.innerWidth, h = window.innerHeight;
+      if (arWindowState.corners.length !== 4) {
+        const ww = Math.min(340, w * 0.56), wh = Math.min(240, h * 0.42);
+        const cx = w * 0.5, cy = h * 0.48;
+        arWindowState.corners = [
+          { x: cx - ww * 0.5, y: cy - wh * 0.5 },
+          { x: cx + ww * 0.5, y: cy - wh * 0.5 },
+          { x: cx + ww * 0.5, y: cy + wh * 0.5 },
+          { x: cx - ww * 0.5, y: cy + wh * 0.5 }
+        ];
+      }
+      if (arPortalState.corners.length !== 4) {
+        const pw = Math.min(300, w * 0.48), ph = Math.min(420, h * 0.64);
+        const cx = w * 0.5, cy = h * 0.52;
+        arPortalState.corners = [
+          { x: cx - pw * 0.5, y: cy - ph * 0.5 },
+          { x: cx + pw * 0.5, y: cy - ph * 0.5 },
+          { x: cx + pw * 0.5, y: cy + ph * 0.5 },
+          { x: cx - pw * 0.5, y: cy + ph * 0.5 }
+        ];
+      }
+    }
 
     const filterX = new OneEuroFilter(prefs.smoothingCutoff, 0.045);
     const filterY = new OneEuroFilter(prefs.smoothingCutoff, 0.045);
@@ -1362,7 +1450,6 @@
           ctx.lineWidth = w * 1.85;
           ctx.beginPath(); drawPathFn(ctx); ctx.stroke();
         } else {
-          // Paint brush
           ctx.globalAlpha = 0.88 * baseOpacity;
           ctx.strokeStyle = prefs.color;
           ctx.lineWidth = w * 1.3;
@@ -1412,7 +1499,6 @@
       }, app.activeStrokeTool);
     }
 
-    // Geometric Smart Shape Recognizer (Line, Arrow, Circle, Rectangle, Triangle, Star)
     function recognizeGeometricShape(pts) {
       if (!pts || pts.length < 10) return null;
       let pathLen = 0;
@@ -1430,7 +1516,6 @@
       const start = pts[0], end = pts[pts.length - 1];
       const endDist = Math.hypot(end.x - start.x, end.y - start.y);
 
-      // 1. Open strokes -> Straight Line or Arrow
       if (endDist > diag * 0.55) {
         const straightRatio = endDist / Math.max(pathLen, 1);
         if (straightRatio > 0.88) {
@@ -1445,7 +1530,6 @@
         return null;
       }
 
-      // 2. Closed strokes -> Circle, Star, Triangle, Rectangle
       if (endDist <= diag * 0.34) {
         const cx = (minX + maxX) * 0.5, cy = (minY + maxY) * 0.5;
         const radii = pts.map((p) => Math.hypot(p.x - cx, p.y - cy));
@@ -1528,7 +1612,6 @@
       }
       app.isDrawing = false; app.pointerSource = null; app.strokePts.length = 0;
 
-      // In AR Window or AR Portal mode, convert closed hand-drawn boundary into a 4-corner perspective quad
       if (usedTool === "brush" && (app.activeWorkspace === "window" || app.activeWorkspace === "portal") && pts.length >= 12) {
         const corners = extractQuadrilateralCorners(pts);
         if (corners) {
@@ -1578,7 +1661,7 @@
       $("shapePromptPill").classList.add("hidden");
     });
 
-    // Pointer Events (Draw, Pan, Zoom, AR Quad Handles, Sonar Pulse)
+    // Pointer Events
     let spacePressed = false;
     window.addEventListener("keydown", (e) => { if (e.code === "Space" && document.activeElement?.tagName !== "INPUT" && document.activeElement?.tagName !== "TEXTAREA") spacePressed = true; });
     window.addEventListener("keyup", (e) => { if (e.code === "Space") spacePressed = false; });
@@ -1592,7 +1675,6 @@
       }
       if (e.pointerType === "mouse" && e.button !== 0) return;
 
-      // Interactive corner / center handle grab in AR Window or AR Portal mode
       if (app.activeWorkspace === "window" || app.activeWorkspace === "portal") {
         const targetObj = app.activeWorkspace === "window" ? arWindowState : arPortalState;
         const hit = hitTestQuadHandle(targetObj.corners, e.clientX, e.clientY, 34);
@@ -1609,7 +1691,6 @@
         }
       }
 
-      // Tap in Sonar Vision emits an acoustic pulse wave at tap coordinates
       if (app.activeWorkspace === "sonar") {
         emitSonarPulse(e.clientX, e.clientY);
       }
@@ -1657,7 +1738,7 @@
     }, { passive: false });
 
     // =========================================================================
-    // 3. FIVE-FINGER GESTURE TRACKING (PRESERVED MAPPINGS)
+    // 3. FIVE-FINGER GESTURE TRACKING
     // =========================================================================
     function mapAllLandmarks(lm) {
       const vw = video.videoWidth || 640, vh = video.videoHeight || 480, cw = overlayCanvas.width, ch = overlayCanvas.height;
@@ -1837,37 +1918,6 @@
     // =========================================================================
     // 3B. INVISIBLE AR WINDOW, AR PORTAL (IMAGE SEGMENTATION) & SONAR VISION
     // =========================================================================
-    let activeQuadDrag = null;
-    let gestureQuadGrab = null;
-    let lastGestureSonarPulse = 0;
-
-    const arWindowState = {
-      visible: true,
-      theme: "cyber_horizon",
-      scale: 1.0,
-      corners: []
-    };
-
-    const arPortalState = {
-      realm: "neon_corridor",
-      scale: 1.0,
-      immersed: false,
-      useSegmentation: true,
-      segmenter: null,
-      segLoading: false,
-      segReady: false,
-      lastSegTime: -1,
-      corners: []
-    };
-
-    const sonarState = {
-      intensity: 0.78,
-      densityStep: 2,
-      palette: "cyan",
-      autoSweep: true,
-      pulses: []
-    };
-
     const sonarWorkCanvas = document.createElement("canvas");
     const sonarWorkCtx = sonarWorkCanvas.getContext("2d", { willReadFrequently: true });
     let sonarLumaBuf = new Uint8Array(0);
@@ -1878,31 +1928,6 @@
     const personLayerCtx = personLayerCanvas.getContext("2d");
     const portalWorldCanvas = document.createElement("canvas");
     const portalWorldCtx = portalWorldCanvas.getContext("2d");
-
-    function initDefaultQuadsIfNeeded() {
-      const w = window.innerWidth, h = window.innerHeight;
-      if (arWindowState.corners.length !== 4) {
-        const ww = Math.min(340, w * 0.56), wh = Math.min(240, h * 0.42);
-        const cx = w * 0.5, cy = h * 0.48;
-        arWindowState.corners = [
-          { x: cx - ww * 0.5, y: cy - wh * 0.5 },
-          { x: cx + ww * 0.5, y: cy - wh * 0.5 },
-          { x: cx + ww * 0.5, y: cy + wh * 0.5 },
-          { x: cx - ww * 0.5, y: cy + wh * 0.5 }
-        ];
-      }
-      if (arPortalState.corners.length !== 4) {
-        const pw = Math.min(300, w * 0.48), ph = Math.min(420, h * 0.64);
-        const cx = w * 0.5, cy = h * 0.52;
-        arPortalState.corners = [
-          { x: cx - pw * 0.5, y: cy - ph * 0.5 },
-          { x: cx + pw * 0.5, y: cy - ph * 0.5 },
-          { x: cx + pw * 0.5, y: cy + ph * 0.5 },
-          { x: cx - pw * 0.5, y: cy + ph * 0.5 }
-        ];
-      }
-    }
-    initDefaultQuadsIfNeeded();
 
     function extractQuadrilateralCorners(pts) {
       if (!pts || pts.length < 10) return null;
@@ -2090,19 +2115,20 @@
       if (arPortalState.segLoading) return null;
       arPortalState.segLoading = true;
       try {
+        const vt = await ensureVisionTasksModule();
         if (!app.visionFileset) {
-          app.visionFileset = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm");
+          app.visionFileset = await vt.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm");
         }
         const segUrl = "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite";
         try {
-          arPortalState.segmenter = await ImageSegmenter.createFromOptions(app.visionFileset, {
+          arPortalState.segmenter = await vt.ImageSegmenter.createFromOptions(app.visionFileset, {
             baseOptions: { modelAssetPath: segUrl, delegate: "GPU" },
             runningMode: "VIDEO",
             outputCategoryMask: true,
             outputConfidenceMasks: false
           });
         } catch {
-          arPortalState.segmenter = await ImageSegmenter.createFromOptions(app.visionFileset, {
+          arPortalState.segmenter = await vt.ImageSegmenter.createFromOptions(app.visionFileset, {
             baseOptions: { modelAssetPath: segUrl, delegate: "CPU" },
             runningMode: "VIDEO",
             outputCategoryMask: true,
@@ -2552,6 +2578,7 @@
 
       let sText = "CAMERA READY", sClass = "online";
       if (!app.cameraActive) sText = "TOUCH / MOUSE";
+      else if (!app.handLandmarker) { sText = "LOADING HAND AI"; sClass = "paused"; }
       else if (app.stableGesture === "INDEX_DRAW") { sText = "AIR DRAWING"; sClass = "active"; }
       else if (app.stableGesture === "RING_ERASE") { sText = "RING ERASER"; sClass = "erase"; }
       else if (app.stableGesture === "FIST_SUBMIT") { sText = "HOLD FIST 1s"; sClass = "active"; }
@@ -2624,12 +2651,13 @@
 
     async function ensureFaceLandmarker() {
       if (app.faceLandmarker) return app.faceLandmarker;
+      const vt = await ensureVisionTasksModule();
       if (!app.visionFileset) {
-        app.visionFileset = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm");
+        app.visionFileset = await vt.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm");
       }
       const faceModelUrl = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
       try {
-        app.faceLandmarker = await FaceLandmarker.createFromOptions(app.visionFileset, {
+        app.faceLandmarker = await vt.FaceLandmarker.createFromOptions(app.visionFileset, {
           baseOptions: { modelAssetPath: faceModelUrl, delegate: "GPU" },
           runningMode: "VIDEO",
           numFaces: 1,
@@ -2639,7 +2667,7 @@
           minTrackingConfidence: 0.5
         });
       } catch {
-        app.faceLandmarker = await FaceLandmarker.createFromOptions(app.visionFileset, {
+        app.faceLandmarker = await vt.FaceLandmarker.createFromOptions(app.visionFileset, {
           baseOptions: { modelAssetPath: faceModelUrl, delegate: "CPU" },
           runningMode: "VIDEO",
           numFaces: 1,
@@ -2802,7 +2830,7 @@
       else if (lower.includes("car") || lower.includes("truck") || lower.includes("bus")) { emoji = "🚗"; kind = "car"; }
       else if (lower.includes("house") || lower.includes("home")) { emoji = "🏠"; kind = "house"; }
       badge.textContent = `${emoji} ${objectName.slice(0, 14)}`; badge.style.display = "inline-block";
-      if (!charEngine.scene || charEngine.use2D) return;
+      if (!charEngine.scene || charEngine.use2D || !THREE) return;
       clearMiniObject(); if (kind === "none") return;
 
       const g = new THREE.Group();
@@ -2871,7 +2899,8 @@
       }
       disposeThreeResources();
       charEngine.hostId = targetHostId;
-      if (charEngine.use2D) { start2DFallbackCharacter(); return; }
+      const loaded3d = await ensureThreeModules();
+      if (!loaded3d || charEngine.use2D) { start2DFallbackCharacter(); return; }
       try {
         container.style.display = "block"; $("fallback2dCanvas").style.display = "none";
         const w = container.clientWidth || 112, h = container.clientHeight || 112;
@@ -3108,8 +3137,13 @@
       isWireframe: false, rafId: 0, pollTimer: null
     };
 
-    function initStudio3DViewport() {
-      if (studio3d.renderer) return;
+    async function initStudio3DViewport() {
+      if (studio3d.renderer) return true;
+      const loaded = await ensureThreeModules();
+      if (!loaded) {
+        $("studio3dStatusMsg").textContent = "3D WebGL library could not be loaded from CDN. Check internet connection.";
+        return false;
+      }
       const canvas = $("three3dViewport");
       const wrap = $("studio3dCanvasWrap");
       const w = wrap.clientWidth || 640, h = wrap.clientHeight || 420;
@@ -3146,6 +3180,7 @@
         studio3d.rafId = requestAnimationFrame(loop3d);
       }
       studio3d.rafId = requestAnimationFrame(loop3d);
+      return true;
     }
 
     function resizeStudio3DViewport() {
@@ -3158,8 +3193,9 @@
     }
     window.addEventListener("resize", resizeStudio3DViewport);
 
-    function setStudio3DObject(obj3d, sourceKind, badgeLabel) {
-      initStudio3DViewport();
+    async function setStudio3DObject(obj3d, sourceKind, badgeLabel) {
+      const ok = await initStudio3DViewport();
+      if (!ok) return;
       if (studio3d.activeMesh) {
         studio3d.activeMesh.traverse((n) => {
           if (n.geometry) n.geometry.dispose();
@@ -3183,7 +3219,7 @@
     }
 
     function apply3dMaterialAndTransform() {
-      if (!studio3d.activeMesh) return;
+      if (!studio3d.activeMesh || !THREE) return;
       const tint = new THREE.Color($("model3dColorInput").value);
       const matMode = $("model3dMatSelect").value;
       const scaleVal = parseFloat($("model3dScaleSlider").value);
@@ -3206,7 +3242,9 @@
       studio3d.activeMesh.scale.setScalar(scaleVal);
     }
 
-    function buildLocalProcedural3DPreview() {
+    async function buildLocalProcedural3DPreview() {
+      const ok = await initStudio3DViewport();
+      if (!ok) return;
       const prompt = ($("studio3dPromptInput").value || app.lastAiResult?.object || "sculpture").toLowerCase();
       const group = new THREE.Group();
       const mat = new THREE.MeshStandardMaterial({ color: 0x00e5ff, roughness: 0.35, metalness: 0.3 });
@@ -3240,11 +3278,13 @@
       }
 
       studio3d.lastGlbUrl = null;
-      setStudio3DObject(group, "local_procedural", "LOCAL PROCEDURAL 3D PREVIEW (NON-AI FALLBACK)");
+      await setStudio3DObject(group, "local_procedural", "LOCAL PROCEDURAL 3D PREVIEW (NON-AI FALLBACK)");
       $("studio3dStatusMsg").textContent = "Loaded Local Procedural 3D Preview (clearly labelled fallback; not cloud AI generated).";
     }
 
     async function loadGlbFromProxy(modelUrl, providerName) {
+      const ok = await initStudio3DViewport();
+      if (!ok) return;
       $("studio3dLoader").classList.remove("hidden");
       $("studio3dProgressText").textContent = "Downloading 3D GLB Mesh...";
       $("studio3dProgressFill").style.width = "92%";
@@ -3262,7 +3302,7 @@
       const loader = new GLTFLoader();
       const gltf = await new Promise((resolve, reject) => loader.parse(arrayBuffer, "", resolve, reject));
       studio3d.lastGlbUrl = modelUrl;
-      setStudio3DObject(gltf.scene, "ai_provider", `AI 3D MODEL • ${providerName.toUpperCase()}`);
+      await setStudio3DObject(gltf.scene, "ai_provider", `AI 3D MODEL • ${providerName.toUpperCase()}`);
       $("studio3dLoader").classList.add("hidden");
       $("studio3dStatusMsg").textContent = `3D model generated via ${providerName.toUpperCase()} and loaded into viewport.`;
     }
@@ -3297,7 +3337,7 @@
           $("studio3dLoader").classList.add("hidden");
           $("studio3dStatusMsg").textContent = "External 3D provider not configured — loaded Local Procedural 3D Preview.";
           $("studio3dProviderNote").textContent = created.setupInstructions;
-          buildLocalProcedural3DPreview();
+          await buildLocalProcedural3DPreview();
           return;
         }
 
@@ -3341,7 +3381,7 @@
     }
 
     function exportCurrent3DAsGlb() {
-      if (!studio3d.activeMesh) { showToast("Generate or load a 3D model first"); return; }
+      if (!studio3d.activeMesh || !GLTFExporter) { showToast("Generate or load a 3D model first"); return; }
       const exporter = new GLTFExporter();
       exporter.parse(
         studio3d.activeMesh,
@@ -3379,7 +3419,7 @@
     $("model3dMatSelect").addEventListener("change", apply3dMaterialAndTransform);
     $("model3dScaleSlider").addEventListener("input", apply3dMaterialAndTransform);
     $("model3dRotYSlider").addEventListener("input", apply3dMaterialAndTransform);
-    $("model3dBgSelect").addEventListener("change", (e) => { if (studio3d.scene) studio3d.scene.background = new THREE.Color(e.target.value); });
+    $("model3dBgSelect").addEventListener("change", (e) => { if (studio3d.scene && THREE) studio3d.scene.background = new THREE.Color(e.target.value); });
     $("model3dLightSlider").addEventListener("input", (e) => { if (studio3d.keyLight) studio3d.keyLight.intensity = parseFloat(e.target.value); });
     $("export3dPngBtn").addEventListener("click", () => {
       if (!studio3d.renderer) return;
@@ -3567,9 +3607,9 @@
               switchWorkspace("3d");
               $("studio3dPromptInput").value = item.prompt3d || item.title;
               if (item.modelUrl) {
-                try { await loadGlbFromProxy(item.modelUrl, "saved"); } catch { buildLocalProcedural3DPreview(); }
+                try { await loadGlbFromProxy(item.modelUrl, "saved"); } catch { await buildLocalProcedural3DPreview(); }
               } else {
-                buildLocalProcedural3DPreview();
+                await buildLocalProcedural3DPreview();
               }
             } else {
               switchWorkspace("draw");
@@ -3645,8 +3685,7 @@
         $("arDockTitle").textContent = "📡 FUTURISTIC SONAR VISION";
         emitSonarPulse();
       } else if (targetView === "3d") {
-        initStudio3DViewport();
-        resizeStudio3DViewport();
+        initStudio3DViewport().then(() => resizeStudio3DViewport());
       } else if (targetView === "character") {
         ensureCharacterStage("charLargeStage");
       } else if (targetView === "draw") {
@@ -3799,18 +3838,19 @@
     }
     async function loadHandLandmarker() {
       if (app.handLandmarker) return app.handLandmarker;
+      const vt = await ensureVisionTasksModule();
       if (!app.visionFileset) {
-        app.visionFileset = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm");
+        app.visionFileset = await vt.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm");
       }
       const modelUrl = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
       try {
-        app.handLandmarker = await HandLandmarker.createFromOptions(app.visionFileset, {
+        app.handLandmarker = await vt.HandLandmarker.createFromOptions(app.visionFileset, {
           baseOptions: { modelAssetPath: modelUrl, delegate: "GPU" },
           runningMode: "VIDEO", numHands: 1,
           minHandDetectionConfidence: 0.50, minHandPresenceConfidence: 0.50, minTrackingConfidence: 0.45
         });
       } catch {
-        app.handLandmarker = await HandLandmarker.createFromOptions(app.visionFileset, {
+        app.handLandmarker = await vt.HandLandmarker.createFromOptions(app.visionFileset, {
           baseOptions: { modelAssetPath: modelUrl, delegate: "CPU" },
           runningMode: "VIDEO", numHands: 1,
           minHandDetectionConfidence: 0.50, minHandPresenceConfidence: 0.50, minTrackingConfidence: 0.45
@@ -3819,7 +3859,7 @@
       return app.handLandmarker;
     }
     async function acquireCameraStream() {
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error("Webcam API unavailable. Run on HTTPS or localhost.");
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error("Webcam API unavailable. Open this site over HTTPS (not HTTP or in-app preview).");
       const lowSpec = window.innerWidth < 768 || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
       const w = lowSpec ? 640 : 854, h = lowSpec ? 480 : 480;
       const facing = prefs.facingMode || "user";
@@ -3855,18 +3895,28 @@
 
     async function startVisionSystem() {
       const btn = $("startCamBtn"), errBox = $("startupError");
-      btn.disabled = true; errBox.style.display = "none"; btn.textContent = "Loading MediaPipe Hand AI...";
+      btn.disabled = true; errBox.style.display = "none"; btn.textContent = "Requesting Camera Access...";
       try {
-        await loadHandLandmarker();
-        btn.textContent = "Requesting Front Camera...";
+        // 1. Request camera IMMEDIATELY on tap so mobile browser gesture token never expires
         stopCameraStream();
         app.stream = await acquireCameraStream();
         video.srcObject = app.stream;
         await new Promise((res) => { video.onloadedmetadata = () => { video.play(); res(); }; });
-        app.cameraActive = true; $("startupModal").classList.add("hidden"); showToast("ASVIRO Vision System Online");
+        app.cameraActive = true;
+        $("startupModal").classList.add("hidden");
+        showToast("Camera Active • Loading Hand AI...");
+
+        // 2. Load MediaPipe HandLandmarker asynchronously right after camera opens
+        loadHandLandmarker()
+          .then(() => showToast("ASVIRO Hand Tracking Online"))
+          .catch((aiErr) => showToast(`Hand AI offline (Touch/Mouse ready): ${aiErr.message}`));
       } catch (err) {
         btn.disabled = false; btn.textContent = "Retry Camera & AI Initialization"; errBox.style.display = "block";
-        errBox.textContent = err.name === "NotAllowedError" ? "Camera permission denied. Allow access in browser settings or continue in Touch / Mouse mode." : err.name === "NotFoundError" ? "No camera found. Continue using Touch / Mouse mode." : `Initialization error: ${err.message}`;
+        errBox.textContent = err.name === "NotAllowedError"
+          ? "Camera permission denied. Tap the lock icon in your browser address bar to allow Camera, or continue in Touch / Mouse mode."
+          : err.name === "NotFoundError"
+          ? "No camera found on this device. Continue using Touch / Mouse mode."
+          : `Camera error: ${err.message}`;
       }
     }
     $("startCamBtn").addEventListener("click", startVisionSystem);
