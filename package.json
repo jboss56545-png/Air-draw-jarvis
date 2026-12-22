@@ -1,9 +1,9 @@
 {
 "name": "asviro-airsketch",
-"version": "2.0.0",
+"version": "3.0.0",
 "private": true,
 "type": "module",
-"description": "ASVIRO AIRSKETCH — Ultimate AI Creative Vision Studio with Air Drawing, Sketch-to-3D, Privacy-First Face Vision, and Interactive 3D Character",
+"description": "ASVIRO AIRSKETCH — Next-Gen AR & Creative Vision Studio with Air Drawing, Invisible AR Window, AR Portal, Sonar Vision, Sketch-to-3D, and Privacy-First Face Vision",
 "engines": {
 "node": ">=20.0.0"
 }
