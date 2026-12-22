@@ -27,6 +27,7 @@
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
     html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg-void); color: var(--text); font-family: var(--font-ui); }
     button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+    .hidden { display: none !important; }
 
     /* Main Workspace & Canvas Stack */
     .workspace {
@@ -175,7 +176,6 @@
       background: var(--glass-strong); border: 1px solid var(--cyan); box-shadow: 0 10px 26px rgba(0,0,0,0.65);
       font-size: 0.74rem; font-weight: 700;
     }
-    .shape-prompt-pill.hidden { display: none; }
 
     /* Left Collapsible Studio Drawer (Brushes, Smart Shapes, Canvas, Layers) */
     .left-studio-drawer {
@@ -186,7 +186,7 @@
       display: flex; flex-direction: column; gap: 10px;
       transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
     }
-    .left-studio-drawer.hidden { opacity: 0; visibility: hidden; pointer-events: none; transform: translateX(-14px); }
+    .left-studio-drawer.hidden { display: flex !important; opacity: 0; visibility: hidden; pointer-events: none; transform: translateX(-14px); }
     .drawer-sec { border-bottom: 1px solid var(--border-soft); padding-bottom: 9px; display: flex; flex-direction: column; gap: 6px; }
     .drawer-sec:last-child { border-bottom: none; padding-bottom: 0; }
     .drawer-title { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cyan); display: flex; justify-content: space-between; align-items: center; }
@@ -215,14 +215,16 @@
     /* Compact AR Mode Control Dock (Invisible AR Window, AR Portal, Sonar Vision) */
     .ar-mode-dock {
       position: fixed; top: 88px; right: 12px; z-index: 26;
-      width: 290px; max-width: calc(100vw - 24px);
+      width: 288px; max-width: calc(100vw - 24px);
       border-radius: 16px; padding: 10px 12px;
       background: var(--glass-strong); border: 1px solid var(--border-cyan);
       box-shadow: var(--shadow-hud);
       display: flex; flex-direction: column; gap: 7px;
       transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
     }
-    .ar-mode-dock.hidden { opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(-6px); }
+    .ar-mode-dock.hidden { display: none !important; }
+    .ar-subpanel { display: flex; flex-direction: column; gap: 6px; }
+    .ar-subpanel.hidden { display: none !important; }
     .ar-dock-head {
       display: flex; align-items: center; justify-content: space-between; gap: 6px;
       font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; color: var(--cyan);
@@ -264,7 +266,7 @@
       display: flex; flex-direction: column; gap: 7px;
       transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
     }
-    .ai-panel.hidden { opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(12px) scale(0.98); }
+    .ai-panel.hidden { display: flex !important; opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(12px) scale(0.98); }
     .ai-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 5px; border-bottom: 1px solid var(--border-soft); }
     .ai-card-title { font-size: 0.74rem; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--cyan); display: flex; align-items: center; gap: 6px; }
     .ai-card-body { display: grid; grid-template-columns: 112px 1fr; gap: 10px; overflow-y: auto; min-height: 0; padding-right: 2px; }
@@ -299,7 +301,6 @@
       background: var(--glass-strong); border: 1px solid var(--cyan); color: var(--text);
       font-size: 0.73rem; font-weight: 700; cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,0.6);
     }
-    .ai-mini-pill.hidden { display: none; }
 
     /* Dedicated Full-Screen Workspace Overlays (Sketch-to-3D, Face Vision, AI Character) */
     .studio-overlay-view {
@@ -309,7 +310,7 @@
       overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
       transition: opacity 0.2s ease, visibility 0.2s ease;
     }
-    .studio-overlay-view.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .studio-overlay-view.hidden { display: flex !important; opacity: 0; visibility: hidden; pointer-events: none; }
     .studio-3d-layout { display: grid; grid-template-columns: 1fr 330px; gap: 12px; flex: 1; min-height: 420px; }
     .viewport-3d-card {
       position: relative; border-radius: 18px; overflow: hidden;
@@ -330,7 +331,6 @@
       position: absolute; inset: 0; background: rgba(3,7,18,0.8); display: grid; place-items: center;
       text-align: center; padding: 20px; z-index: 5;
     }
-    .viewport-loader.hidden { display: none; }
     .progress-bar-wrap { width: 240px; height: 6px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; margin: 10px auto; }
     .progress-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #00e5ff, #2563eb); transition: width 0.25s ease; }
 
@@ -363,7 +363,7 @@
 
     /* Floating Panels & Modals */
     .floating-panel { position: fixed; z-index: 36; border-radius: 20px; padding: 15px; transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease; }
-    .floating-panel.hidden { opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(8px) scale(0.98); }
+    .floating-panel.hidden { display: block !important; opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(8px) scale(0.98); }
     .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; padding-bottom: 7px; border-bottom: 1px solid var(--border-soft); gap: 8px; }
     .panel-title { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cyan); }
 
@@ -387,7 +387,7 @@
     .thumb-hint { margin-top: 8px; font-size: 0.68rem; text-align: center; color: var(--muted); }
 
     .modal-backdrop { position: fixed; inset: 0; z-index: 45; background: rgba(2,6,18,0.78); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); display: grid; place-items: center; padding: 14px; transition: opacity 0.22s ease, visibility 0.22s ease; }
-    .modal-backdrop.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .modal-backdrop.hidden { display: grid !important; opacity: 0; visibility: hidden; pointer-events: none; }
     .cal-card, .gallery-card { width: 100%; max-width: 660px; max-height: 88dvh; overflow-y: auto; border-radius: 22px; padding: 18px; background: var(--glass-strong); }
     .finger-test-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; margin-bottom: 12px; }
     .finger-card { padding: 9px 5px; border-radius: 13px; background: rgba(255,255,255,0.04); border: 1px solid var(--border-soft); text-align: center; }
@@ -433,7 +433,6 @@
       padding: 5px 12px; border-radius: 999px; background: var(--glass-strong); border: 1px solid var(--crimson);
       color: #fecdd3; font-size: 0.71rem; font-weight: 700; display: flex; align-items: center; gap: 6px;
     }
-    .voice-live-pill.hidden { display: none; }
 
     .toast { position: fixed; top: 88px; left: 50%; transform: translateX(-50%) translateY(-8px); z-index: 60; padding: 7px 15px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; color: var(--cyan); opacity: 0; pointer-events: none; transition: 0.2s ease; }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
@@ -458,7 +457,7 @@
       .finger-test-grid { grid-template-columns: repeat(2, 1fr); }
       .feature-matrix { grid-template-columns: 1fr; }
       .left-studio-drawer { top: 126px; width: calc(100vw - 20px); bottom: 88px; }
-      .ar-mode-dock { top: auto; bottom: 88px; left: 10px; right: 10px; width: calc(100vw - 20px); max-height: 42dvh; overflow-y: auto; }
+      .ar-mode-dock { top: auto; bottom: 88px; left: 10px; right: 10px; width: calc(100vw - 20px); max-height: 36dvh; overflow-y: auto; }
       .studio-overlay-view { padding-top: 124px; }
     }
   </style>
@@ -550,7 +549,7 @@
     <button class="hud-btn" id="stopVoicePillBtn" style="height:22px;padding:0 6px;">Stop</button>
   </div>
 
-  <!-- AR MODE FLOATING CONTROL DOCK (AR Window / AR Portal / Sonar Vision) -->
+  <!-- AR MODE FLOATING CONTROL DOCK (Single-Mode Subpanel) -->
   <aside class="ar-mode-dock hidden" id="arModeDock" aria-label="AR Mode Controls">
     <div class="ar-dock-head">
       <span id="arDockTitle">🪟 INVISIBLE AR WINDOW</span>
@@ -558,7 +557,7 @@
     </div>
 
     <!-- Sub-controls: Invisible AR Window -->
-    <div id="arWindowControls" style="display:flex;flex-direction:column;gap:6px;">
+    <div id="arWindowControls" class="ar-subpanel">
       <div class="ar-tech-note">Draw a rectangle/quad in the air with your Index Finger, or drag any of the 4 glowing corners to warp perspective.</div>
       <div class="mini-slider-row">
         <span>Window Layer</span>
@@ -581,7 +580,7 @@
     </div>
 
     <!-- Sub-controls: AR Portal System -->
-    <div id="arPortalControls" class="hidden" style="display:flex;flex-direction:column;gap:6px;">
+    <div id="arPortalControls" class="ar-subpanel hidden">
       <div class="ar-tech-note" id="arPortalSegStatus">Segmentation: Initializing MediaPipe Selfie Mask... (2D projective quad + foreground person compositing)</div>
       <div class="mini-slider-row">
         <span>Portal Realm</span>
@@ -605,7 +604,7 @@
     </div>
 
     <!-- Sub-controls: Futuristic Sonar Vision -->
-    <div id="arSonarControls" class="hidden" style="display:flex;flex-direction:column;gap:6px;">
+    <div id="arSonarControls" class="ar-subpanel hidden">
       <div class="ar-tech-note">Real-time optical Sobel luminance gradient point-cloud &amp; acoustic pulse scanner (2D optical contour synthesis, not hardware LiDAR).</div>
       <div class="mini-slider-row">
         <span>Scan Intensity</span>
@@ -1212,8 +1211,8 @@
         ];
       }
       if (arPortalState.corners.length !== 4) {
-        const pw = Math.min(300, w * 0.48), ph = Math.min(420, h * 0.64);
-        const cx = w * 0.5, cy = h * 0.52;
+        const pw = Math.min(290, w * 0.54), ph = Math.min(410, h * 0.62);
+        const cx = w * 0.5, cy = h * 0.5;
         arPortalState.corners = [
           { x: cx - pw * 0.5, y: cy - ph * 0.5 },
           { x: cx + pw * 0.5, y: cy - ph * 0.5 },
@@ -1916,7 +1915,7 @@
     }
 
     // =========================================================================
-    // 3B. INVISIBLE AR WINDOW, AR PORTAL (IMAGE SEGMENTATION) & SONAR VISION
+    // 3B. SMOOTH 60-FPS AR WINDOW, SEGMENTED AR PORTAL & SONAR VISION
     // =========================================================================
     const sonarWorkCanvas = document.createElement("canvas");
     const sonarWorkCtx = sonarWorkCanvas.getContext("2d", { willReadFrequently: true });
@@ -1926,8 +1925,6 @@
     const segMaskCtx = segMaskCanvas.getContext("2d");
     const personLayerCanvas = document.createElement("canvas");
     const personLayerCtx = personLayerCanvas.getContext("2d");
-    const portalWorldCanvas = document.createElement("canvas");
-    const portalWorldCtx = portalWorldCanvas.getContext("2d");
 
     function extractQuadrilateralCorners(pts) {
       if (!pts || pts.length < 10) return null;
@@ -1972,10 +1969,9 @@
       return null;
     }
 
-    function drawTexturedQuadPerspective(targetCtx, sourceCanvas, corners) {
+    // Direct 4-corner bilinear perspective portal/window renderer (zero triangle seams, 60 FPS)
+    function renderPerspectiveQuadDimension(ctx, theme, corners, now, parallaxX = 0, parallaxY = 0) {
       const [tl, tr, br, bl] = corners;
-      const sw = sourceCanvas.width, sh = sourceCanvas.height;
-      const steps = 6;
       const bilerp = (u, v) => {
         const topX = tl.x + (tr.x - tl.x) * u;
         const topY = tl.y + (tr.y - tl.y) * u;
@@ -1984,85 +1980,64 @@
         return { x: topX + (botX - topX) * v, y: topY + (botY - topY) * v };
       };
 
-      const drawAffineTri = (s0, s1, s2, d0, d1, d2) => {
-        targetCtx.save();
-        targetCtx.beginPath();
-        targetCtx.moveTo(d0.x, d0.y);
-        targetCtx.lineTo(d1.x, d1.y);
-        targetCtx.lineTo(d2.x, d2.y);
-        targetCtx.closePath();
-        targetCtx.clip();
+      const minX = Math.min(tl.x, tr.x, br.x, bl.x);
+      const maxX = Math.max(tl.x, tr.x, br.x, bl.x);
+      const minY = Math.min(tl.y, tr.y, br.y, bl.y);
+      const maxY = Math.max(tl.y, tr.y, br.y, bl.y);
+      const bw = Math.max(maxX - minX, 1);
+      const bh = Math.max(maxY - minY, 1);
 
-        const denom = s0.x * (s1.y - s2.y) - s1.x * (s0.y - s2.y) + s2.x * (s0.y - s1.y);
-        if (Math.abs(denom) > 0.0001) {
-          const m11 = (d0.x * (s1.y - s2.y) - d1.x * (s0.y - s2.y) + d2.x * (s0.y - s1.y)) / denom;
-          const m12 = (d0.y * (s1.y - s2.y) - d1.y * (s0.y - s2.y) + d2.y * (s0.y - s1.y)) / denom;
-          const m21 = -(d0.x * (s1.x - s2.x) - d1.x * (s0.x - s2.x) + d2.x * (s0.x - s1.x)) / denom;
-          const m22 = -(d0.y * (s1.x - s2.x) - d1.y * (s0.x - s2.x) + d2.y * (s0.x - s1.x)) / denom;
-          const dx = (d0.x * (s1.x * s2.y - s2.x * s1.y) - d1.x * (s0.x * s2.y - s2.x * s0.y) + d2.x * (s0.x * s1.y - s1.x * s0.y)) / denom;
-          const dy = (d0.y * (s1.x * s2.y - s2.x * s1.y) - d1.y * (s0.y * s2.x - s2.y * s0.x) + d2.y * (s0.x * s1.y - s1.x * s0.y)) / denom;
-          targetCtx.transform(m11, m12, m21, m22, dx, dy);
-          targetCtx.drawImage(sourceCanvas, 0, 0);
-        }
-        targetCtx.restore();
-      };
-
-      for (let iy = 0; iy < steps; iy++) {
-        const v0 = iy / steps, v1 = (iy + 1) / steps;
-        for (let ix = 0; ix < steps; ix++) {
-          const u0 = ix / steps, u1 = (ix + 1) / steps;
-          const d00 = bilerp(u0, v0), d10 = bilerp(u1, v0);
-          const d11 = bilerp(u1, v1), d01 = bilerp(u0, v1);
-          const s00 = { x: u0 * sw, y: v0 * sh }, s10 = { x: u1 * sw, y: v0 * sh };
-          const s11 = { x: u1 * sw, y: v1 * sh }, s01 = { x: u0 * sw, y: v1 * sh };
-          drawAffineTri(s00, s10, s11, d00, d10, d11);
-          drawAffineTri(s00, s11, s01, d00, d11, d01);
-        }
-      }
-    }
-
-    function renderVirtualDimensionScene(theme, now, parallaxX = 0, parallaxY = 0) {
-      const w = 360, h = 360;
-      if (portalWorldCanvas.width !== w || portalWorldCanvas.height !== h) {
-        portalWorldCanvas.width = w; portalWorldCanvas.height = h;
-      }
-      const ctx = portalWorldCtx;
+      const uVanish = 0.5 + parallaxX * 0.28;
+      const vVanish = 0.48 + parallaxY * 0.24;
+      const vp = bilerp(uVanish, vVanish);
       const t = now * 0.001;
-      const vpX = w * 0.5 + parallaxX * 45;
-      const vpY = h * 0.48 + parallaxY * 35;
 
-      ctx.clearRect(0, 0, w, h);
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(tl.x, tl.y);
+      ctx.lineTo(tr.x, tr.y);
+      ctx.lineTo(br.x, br.y);
+      ctx.lineTo(bl.x, bl.y);
+      ctx.closePath();
+      ctx.clip();
 
       if (theme === "xray_contour" && app.cameraActive && video.readyState >= 2) {
         ctx.fillStyle = "#020817";
-        ctx.fillRect(0, 0, w, h);
+        ctx.fillRect(minX, minY, bw, bh);
         ctx.save();
-        if (prefs.facingMode === "user") { ctx.translate(w, 0); ctx.scale(-1, 1); }
-        ctx.filter = "grayscale(100%) contrast(220%) invert(100%)";
-        ctx.globalAlpha = 0.45;
-        ctx.drawImage(video, 0, 0, w, h);
+        if (prefs.facingMode === "user") {
+          ctx.translate(arEffectCanvas.width, 0);
+          ctx.scale(-1, 1);
+        }
+        ctx.filter = "grayscale(100%) contrast(210%) invert(100%)";
+        ctx.globalAlpha = 0.52;
+        ctx.drawImage(video, 0, 0, arEffectCanvas.width, arEffectCanvas.height);
         ctx.restore();
         ctx.fillStyle = "rgba(0, 229, 255, 0.24)";
-        ctx.fillRect(0, 0, w, h);
+        ctx.fillRect(minX, minY, bw, bh);
         ctx.strokeStyle = "rgba(0, 229, 255, 0.45)";
-        ctx.lineWidth = 1;
-        for (let y = (t * 40) % 24; y < h; y += 24) {
-          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        ctx.lineWidth = 1.2;
+        const offset = (t * 48) % 22;
+        for (let y = minY + offset; y < maxY; y += 22) {
+          ctx.beginPath(); ctx.moveTo(minX, y); ctx.lineTo(maxX, y); ctx.stroke();
         }
-        return portalWorldCanvas;
+        ctx.restore();
+        return;
       }
 
-      const bgGrad = ctx.createRadialGradient(vpX, vpY, 10, vpX, vpY, w * 0.78);
+      // 1. Deep dimensional radial backdrop
+      const radius = Math.hypot(bw, bh) * 0.65;
+      const bgGrad = ctx.createRadialGradient(vp.x, vp.y, 6, vp.x, vp.y, radius);
       if (theme === "biolume_cavern") {
-        bgGrad.addColorStop(0, "#10b981");
-        bgGrad.addColorStop(0.35, "#064e3b");
+        bgGrad.addColorStop(0, "#34d399");
+        bgGrad.addColorStop(0.32, "#064e3b");
         bgGrad.addColorStop(1, "#020617");
       } else if (theme === "wormhole_rift" || theme === "nebula_void") {
         bgGrad.addColorStop(0, "#38bdf8");
         bgGrad.addColorStop(0.3, "#312e81");
         bgGrad.addColorStop(1, "#030712");
       } else if (theme === "solar_observatory") {
-        bgGrad.addColorStop(0, "#f59e0b");
+        bgGrad.addColorStop(0, "#fbbf24");
         bgGrad.addColorStop(0.28, "#1e3a8a");
         bgGrad.addColorStop(1, "#020617");
       } else {
@@ -2071,43 +2046,70 @@
         bgGrad.addColorStop(1, "#020617");
       }
       ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, w, h);
+      ctx.fillRect(minX, minY, bw, bh);
 
+      // 2. Perspective tunnel quads mapped directly to [tl, tr, br, bl]
       const accent = theme === "biolume_cavern" ? "#34d399" : theme === "solar_observatory" ? "#fbbf24" : "#00e5ff";
       ctx.strokeStyle = accent;
-      for (let i = 0; i < 9; i++) {
-        const zPhase = ((i / 9) + (t * 0.22)) % 1;
-        const scale = Math.pow(zPhase, 1.65);
-        const rw = w * scale * 1.15;
-        const rh = h * scale * 1.15;
-        ctx.globalAlpha = Math.sin(zPhase * Math.PI) * 0.75;
-        ctx.lineWidth = 1 + scale * 2.2;
-        ctx.strokeRect(vpX - rw * 0.5, vpY - rh * 0.5, rw, rh);
+      for (let i = 0; i < 8; i++) {
+        const zPhase = ((i / 8) + (t * 0.24)) % 1;
+        const s = Math.pow(zPhase, 1.6);
+        const u0 = uVanish * (1 - s);
+        const u1 = uVanish + (1 - uVanish) * s;
+        const v0 = vVanish * (1 - s);
+        const v1 = vVanish + (1 - vVanish) * s;
+        const q0 = bilerp(u0, v0), q1 = bilerp(u1, v0), q2 = bilerp(u1, v1), q3 = bilerp(u0, v1);
+
+        ctx.globalAlpha = Math.sin(zPhase * Math.PI) * 0.78;
+        ctx.lineWidth = 1.1 + s * 2.1;
+        ctx.beginPath();
+        ctx.moveTo(q0.x, q0.y);
+        ctx.lineTo(q1.x, q1.y);
+        ctx.lineTo(q2.x, q2.y);
+        ctx.lineTo(q3.x, q3.y);
+        ctx.closePath();
+        ctx.stroke();
       }
 
-      ctx.globalAlpha = 0.34;
-      ctx.lineWidth = 1;
-      const rayTargets = [
-        [0, 0], [w * 0.5, 0], [w, 0],
-        [w, h * 0.5], [w, h], [w * 0.5, h], [0, h], [0, h * 0.5]
+      // 3. Perspective depth rays from vanishing point to doorway perimeter
+      ctx.globalAlpha = 0.36;
+      ctx.lineWidth = 1.1;
+      const edgeUVs = [
+        [0, 0], [0.5, 0], [1, 0],
+        [1, 0.5], [1, 1], [0.5, 1], [0, 1], [0, 0.5]
       ];
-      for (const [rx, ry] of rayTargets) {
-        ctx.beginPath(); ctx.moveTo(vpX, vpY); ctx.lineTo(rx, ry); ctx.stroke();
+      for (const [eu, ev] of edgeUVs) {
+        const ep = bilerp(eu, ev);
+        ctx.beginPath(); ctx.moveTo(vp.x, vp.y); ctx.lineTo(ep.x, ep.y); ctx.stroke();
       }
 
-      ctx.globalAlpha = 0.9;
+      // 4. Outward streaming dimensional energy particles
+      ctx.globalAlpha = 0.92;
       ctx.fillStyle = "#e0f2fe";
-      for (let p = 0; p < 28; p++) {
+      for (let p = 0; p < 24; p++) {
         const angle = p * 2.39996 + t * 0.35;
-        const pProg = ((p / 28) + t * 0.28) % 1;
-        const dist = pProg * w * 0.55;
-        const px = vpX + Math.cos(angle) * dist;
-        const py = vpY + Math.sin(angle) * dist;
-        const r = 1 + pProg * 2.8;
-        ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+        const pProg = ((p / 24) + t * 0.3) % 1;
+        const pu = THREE_CLAMP(uVanish + Math.cos(angle) * pProg * 0.55, 0, 1);
+        const pv = THREE_CLAMP(vVanish + Math.sin(angle) * pProg * 0.55, 0, 1);
+        const pt = bilerp(pu, pv);
+        const r = 1 + pProg * 2.6;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2); ctx.fill();
       }
-      ctx.globalAlpha = 1;
-      return portalWorldCanvas;
+
+      // 5. Inner portal rim glow so doorway feels recessed into space
+      ctx.globalAlpha = 0.85;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(tl.x, tl.y); ctx.lineTo(tr.x, tr.y); ctx.lineTo(br.x, br.y); ctx.lineTo(bl.x, bl.y);
+      ctx.closePath();
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function THREE_CLAMP(val, min, max) {
+      return val < min ? min : val > max ? max : val;
     }
 
     async function ensurePortalSegmenter() {
@@ -2136,11 +2138,11 @@
           });
         }
         arPortalState.segReady = true;
-        $("arPortalSegStatus").textContent = "Segmentation: Active (MediaPipe Selfie Mask • 2D foreground person compositing)";
+        $("arPortalSegStatus").textContent = "Segmentation: Active (MediaPipe Selfie Mask • Foreground person in front of portal)";
         return arPortalState.segmenter;
       } catch (err) {
         arPortalState.segReady = false;
-        $("arPortalSegStatus").textContent = `Segmentation Fallback: ${err.message} (Portal active without body occlusion)`;
+        $("arPortalSegStatus").textContent = `Segmentation Fallback: ${err.message}`;
         return null;
       } finally {
         arPortalState.segLoading = false;
@@ -2151,7 +2153,7 @@
       if (!arPortalState.useSegmentation || !arPortalState.segReady || !arPortalState.segmenter || !app.cameraActive || video.readyState < 2) {
         return false;
       }
-      const minGap = app.qualityTier === "ECO" ? 75 : 36;
+      const minGap = app.qualityTier === "ECO" ? 65 : 32;
       if (now - arPortalState.lastSegTime < minGap) {
         return personLayerCanvas.width > 0;
       }
@@ -2169,8 +2171,9 @@
       }
       const imgData = segMaskCtx.createImageData(mw, mh);
       const d = imgData.data;
+      // In MediaPipe selfie_segmenter: category 0 = Person (Foreground), category 1 = Background
       for (let i = 0, p = 0; i < maskBytes.length; i++, p += 4) {
-        const isPerson = maskBytes[i] > 0;
+        const isPerson = maskBytes[i] === 0;
         d[p] = 255; d[p + 1] = 255; d[p + 2] = 255;
         d[p + 3] = isPerson ? 255 : 0;
       }
@@ -2343,17 +2346,16 @@
         const quad = getScaledQuadCorners(arWindowState.corners, arWindowState.scale);
         const px = app.hasCursorPos ? (app.renderX / Math.max(cw, 1) - 0.5) : 0;
         const py = app.hasCursorPos ? (app.renderY / Math.max(ch, 1) - 0.5) : 0;
-        const tex = renderVirtualDimensionScene(arWindowState.theme, now, px, py);
-        drawTexturedQuadPerspective(arCtx, tex, quad);
+        renderPerspectiveQuadDimension(arCtx, arWindowState.theme, quad, now, px, py);
       } else if (app.activeWorkspace === "portal" && arPortalState.corners.length === 4) {
         const quad = arPortalState.immersed
           ? [{ x: 0, y: 0 }, { x: cw, y: 0 }, { x: cw, y: ch }, { x: 0, y: ch }]
           : getScaledQuadCorners(arPortalState.corners, arPortalState.scale);
         const px = app.hasCursorPos ? (app.renderX / Math.max(cw, 1) - 0.5) : 0;
         const py = app.hasCursorPos ? (app.renderY / Math.max(ch, 1) - 0.5) : 0;
-        const tex = renderVirtualDimensionScene(arPortalState.realm, now, px, py);
-        drawTexturedQuadPerspective(arCtx, tex, quad);
+        renderPerspectiveQuadDimension(arCtx, arPortalState.realm, quad, now, px, py);
 
+        // Composite segmented foreground person IN FRONT of the portal doorway
         if (updateSegmentedPersonLayer(now)) {
           arCtx.drawImage(personLayerCanvas, 0, 0, cw, ch);
         }
@@ -2367,8 +2369,6 @@
       overlayCtx.save();
       overlayCtx.strokeStyle = "#00e5ff";
       overlayCtx.lineWidth = 2.4;
-      overlayCtx.shadowColor = "rgba(0, 229, 255, 0.7)";
-      overlayCtx.shadowBlur = 10;
       overlayCtx.beginPath();
       overlayCtx.moveTo(corners[0].x, corners[0].y);
       overlayCtx.lineTo(corners[1].x, corners[1].y);
@@ -2376,7 +2376,6 @@
       overlayCtx.lineTo(corners[3].x, corners[3].y);
       overlayCtx.closePath();
       overlayCtx.stroke();
-      overlayCtx.shadowBlur = 0;
 
       corners.forEach((pt, idx) => {
         overlayCtx.beginPath();
@@ -2481,7 +2480,7 @@
       overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
 
       if (app.activeWorkspace === "window" && arWindowState.visible) {
-        drawQuadHandlesOnOverlay(getScaledQuadCorners(arWindowState.corners, arWindowState.scale), "AR WINDOW • DRAG CORNERS OR DRAW NEW QUAD");
+        drawQuadHandlesOnOverlay(getScaledQuadCorners(arWindowState.corners, arWindowState.scale), "AR WINDOW • DRAG CORNERS OR DRAW QUAD");
       } else if (app.activeWorkspace === "portal" && !arPortalState.immersed) {
         drawQuadHandlesOnOverlay(getScaledQuadCorners(arPortalState.corners, arPortalState.scale), "AR PORTAL • STEP IN FRONT OR DRAW QUAD");
       }
@@ -3897,7 +3896,6 @@
       const btn = $("startCamBtn"), errBox = $("startupError");
       btn.disabled = true; errBox.style.display = "none"; btn.textContent = "Requesting Camera Access...";
       try {
-        // 1. Request camera IMMEDIATELY on tap so mobile browser gesture token never expires
         stopCameraStream();
         app.stream = await acquireCameraStream();
         video.srcObject = app.stream;
@@ -3906,7 +3904,6 @@
         $("startupModal").classList.add("hidden");
         showToast("Camera Active • Loading Hand AI...");
 
-        // 2. Load MediaPipe HandLandmarker asynchronously right after camera opens
         loadHandLandmarker()
           .then(() => showToast("ASVIRO Hand Tracking Online"))
           .catch((aiErr) => showToast(`Hand AI offline (Touch/Mouse ready): ${aiErr.message}`));
